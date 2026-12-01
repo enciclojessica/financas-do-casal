@@ -169,7 +169,7 @@ function billForm(b){
     el.querySelector('#b-save').onclick=async()=>{
       const name=el.querySelector('#b-name').value.trim(), amount=parseMoney(el.querySelector('#b-amt').value), due_day=parseInt(el.querySelector('#b-day').value,10), sm=el.querySelector('#b-start').value;
       if(!name) return toast('Dê um nome à conta'); if(!(amount>0)) return toast('Digite um valor maior que zero'); if(!(due_day>=1&&due_day<=31)) return toast('O dia vai de 1 a 31'); if(!sm) return toast('Escolha o mês de início');
-      let installments=null; if(kind==='parcelada'){ installments=parseInt(el.querySelector('#b-inst').value,10); if(!(installments>0)) return toast('Diga quantas parcelas são'); }
+      let installments=null; if(kind==='parcelada'&&!an){ installments=parseInt(el.querySelector('#b-inst').value,10); if(!(installments>0)) return toast('Diga quantas parcelas são'); }
       const row={name,amount,due_day:card?(S.cards.find(k=>k.id===card)?.due_day||due_day):due_day,kind,installments,start_month:sm+'-01',category_id:el.querySelector('#b-cat').value||null,card_id:card||null,paid_by:card?el.querySelector('#b-who').value:null};
       const act=el.querySelector('#b-active'); if(act) row.active=act.checked;
       if(an) row.kind='anual';
