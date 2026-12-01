@@ -68,7 +68,7 @@ const weekStart=(d=new Date())=>{ const x=new Date(d.getFullYear(),d.getMonth(),
 
 /* ---------- entrada ---------- */
 let authMode='login';
-function setAuthMode(m){ authMode=m; $('#t-login').classList.toggle('on',m==='login'); $('#t-signup').classList.toggle('on',m==='signup'); $('#a-btn').textContent=m==='login'?'Entrar':'Criar conta'; $('#a-pass').autocomplete=m==='login'?'current-password':'new-password'; msg('#a-msg',''); }
+function setAuthMode(m){ authMode=m; $('#t-login').classList.toggle('on',m==='login'); $('#t-signup').classList.toggle('on',m==='signup'); $('#a-btn').textContent=m==='login'?'Entrar':'Criar conta'; $('#a-pass').autocomplete=m==='login'?'current-password':'new-password'; if(m==='signup') $('#a-pass').minLength=8; else $('#a-pass').removeAttribute('minlength'); msg('#a-msg',''); }
 $('#t-login').onclick=()=>setAuthMode('login'); $('#t-signup').onclick=()=>setAuthMode('signup');
 $('#f-auth').onsubmit=async e=>{
   e.preventDefault(); const email=$('#a-email').value.trim(), password=$('#a-pass').value; $('#a-btn').disabled=true;
