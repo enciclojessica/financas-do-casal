@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="author" content="Jessica Farias Fusquiani">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="A Duas">
+<link rel="manifest" href="/manifest.json?v=16">
+<link rel="icon" href="/brasao-192.png">
+<link rel="apple-touch-icon" href="/brasao-180.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<title>A Duas</title>
+<script>(function(){var t="auto";try{t=localStorage.getItem("tema")||"auto"}catch(e){}var d=t==="escuro"||(t==="auto"&&matchMedia("(prefers-color-scheme: dark)").matches);document.documentElement.dataset.theme=d?"dark":"light"})()</script>
+<link rel="stylesheet" href="/app.css?v=5">
+</head>
+<body>
+
+<section id="v-auth" class="auth hidden" style="margin:0">
+  <div>
+    <img class="mark" src="/brasao-192.png" alt="" style="object-fit:cover">
+    <h1>A Duas</h1>
+    <p class="tag">As contas da casa, juntas.</p>
+    <div class="tabs"><button id="t-login" class="on">Entrar</button><button id="t-signup">Criar conta</button></div>
+    <form id="f-auth">
+      <label for="a-email">E-mail</label><input id="a-email" type="email" autocomplete="email" required>
+      <label for="a-pass">Senha</label><input id="a-pass" type="password" autocomplete="current-password" minlength="6" required>
+      <div style="margin-top:18px"><button class="btn" id="a-btn">Entrar</button></div>
+    </form>
+    <button class="link" id="a-forgot">Esqueci a senha</button>
+    <div id="a-msg"></div>
+  </div>
+</section>
+
+<section id="v-onb" class="auth plain hidden" style="margin:0">
+  <h1>Primeiro, a casa de vocês</h1>
+  <p class="tag">Quem chegar primeiro cria a casa. A outra entra com o código de convite.</p>
+  <label for="o-name">Seu nome</label><input id="o-name" placeholder="Ex.: Jessica">
+  <section><h2>Criar a casa</h2>
+    <label for="o-hh">Nome da casa</label><input id="o-hh" placeholder="Ex.: Jessica e Raquel">
+    <div style="margin-top:12px"><button class="btn" id="o-create">Criar casa</button></div>
+  </section>
+  <section><h2>Já tenho um código</h2>
+    <input id="o-code" placeholder="6 letras e números" style="text-transform:uppercase" aria-label="Código de convite">
+    <div style="margin-top:12px"><button class="btn sec" id="o-join">Entrar na casa</button></div>
+  </section>
+  <button class="link" id="o-logout">Sair</button>
+  <div id="o-msg"></div>
+</section>
+
+<div id="v-app" class="hidden">
+  <header>
+    <div class="top"><h1 id="h-name">A Duas</h1><button class="textbtn" id="h-settings">Ajustes</button></div>
+    <div class="month"><button id="m-prev" aria-label="Mês anterior">‹</button><span id="m-label"></span><button id="m-next" aria-label="Próximo mês">›</button></div>
+  </header>
+  <main id="main"></main>
+  <button class="fab" id="fab"><b>+</b><span id="fab-l">Lançar</span></button>
+  <nav>
+    <button data-tab="inicio" class="on"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"/></svg>Início</button>
+    <button data-tab="lanc"><svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3.5 6h.01M3.5 12h.01M3.5 18h.01"/></svg>Extrato</button>
+    <button data-tab="orc"><svg viewBox="0 0 24 24"><path d="M21 12A9 9 0 1 1 12 3v9z"/><path d="M15 3.5A9 9 0 0 1 20.5 9H15z"/></svg>Orçamento</button>
+    <button data-tab="contas"><svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Contas</button>
+    <button data-tab="metas"><svg viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="13" rx="2"/><path d="M7 8V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v3M9 13h6"/></svg>Caixinhas</button>
+  </nav>
+</div>
+
+<div id="sheet-root"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="/core.js?v=5"></script>
+<script src="/telas.js?v=5"></script>
+<script src="/forms.js?v=5"></script>
+<script src="/extra.js?v=5"></script>
+<script src="/patch.js?v=7"></script>
+<script src="/patch2.js?v=8"></script>
+<script src="/patch3.js?v=9"></script>
+<script src="/patch4.js?v=10"></script>
+<script src="/patch5.js?v=11"></script>
+<script src="/patch6.js?v=12"></script>
+<script src="/patch7.js?v=13"></script>
+<script src="/patch8.js?v=14"></script>
+<script src="/patch9.js?v=15"></script>
+<script src="/patch10.js?v=20"></script>
+<script src="/start.js?v=5"></script>
+</body>
+</html>
