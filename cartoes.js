@@ -57,13 +57,11 @@ function cardForm(c){
     <small class="muted">O teto é quanto vocês combinam gastar por mês. O limite é o do banco: o app desconta as parcelas futuras.</small>
     <div class="actions">${isEdit?'<button class="btn del" id="k-del">Apagar</button>':''}<button class="btn" id="k-save">Salvar</button></div>`,
   (el,close)=>{ const q=x=>el.querySelector(x); const mv=id=>{ const v=q(id).value.trim(); if(!v) return null; const n=parseMoney(v); return n>0?n:NaN; };
-    const saveCard=async()=>{ const name=q('#k-name').value.trim(), cd=parseInt(q('#k-close').value,10), dd=parseInt(q('#k-due').value,10), cap=mv('#k-cap'), lim=mv('#k-lim');
+    q('#k-save').onclick=async()=>{ const name=q('#k-name').value.trim(), cd=parseInt(q('#k-close').value,10), dd=parseInt(q('#k-due').value,10), cap=mv('#k-cap'), lim=mv('#k-lim');
       if(!name) return toast('Dê um nome ao cartão'); if(!(cd>=1&&cd<=31)||!(dd>=1&&dd<=31)) return toast('Os dias vão de 1 a 31'); if(Number.isNaN(cap)||Number.isNaN(lim)) return toast('Digite valores maiores que zero');
-      const row={name,holder:q('#k-holder').value.trim()||null,closing_day:cd,due_day:dd,monthly_cap:cap,credit_limit:lim};
+      const row={name,holder:q('#k-holder').value.trim()||null,closing_day:cd,due_day:dd,monthly_cap:cap,credit_limit:lim,pix_key:q('#k-pix').value.trim()||null};
       const {error}=isEdit?await sb.from('cards').update(row).eq('id',c.id):await sb.from('cards').insert({...row,household_id:S.hh.id});
       if(error) return toast(errText(error)); close(); toast('Cartão salvo'); refresh(true); };
-    // a chave Pix é gravada depois do cartão
-    q('#k-save').onclick=async()=>{ const pix=q('#k-pix').value.trim()||null; const id=c?.id; await saveCard(); if(id) await sb.from('cards').update({pix_key:pix}).eq('id',id); else { const {data}=await sb.from('cards').select('id').eq('household_id',S.hh.id).order('created_at',{ascending:false}).limit(1); if(data?.[0]) await sb.from('cards').update({pix_key:pix}).eq('id',data[0].id); } refresh(true); };
     if(isEdit) q('#k-del').onclick=async()=>{ if(!confirm('Apagar o cartão? As compras feitas nele continuam no extrato.')) return; const {error}=await sb.from('cards').delete().eq('id',c.id); if(error) return toast(errText(error)); close(); refresh(true); };
   });
 }
