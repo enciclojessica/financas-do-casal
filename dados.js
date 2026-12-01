@@ -1,5 +1,6 @@
 /* ---------- carregamento ---------- */
 async function loadAll(){
+  lastFullLoad=Date.now();
   const hh=S.hh.id;
   const [m,c,b,g,e]=await Promise.all([
     sb.from('members').select('*').eq('household_id',hh),
@@ -25,6 +26,7 @@ async function loadAll(){
   try{ await Promise.all([loadCheckins(),loadLanDays(),loadDebts()]); }catch(e){}
 }
 async function loadMonth(){
+  lastLoad=Date.now();
   try{ await ensureIncomes(); }catch(e){}
   const hh=S.hh.id;
   try{ await ensureCardBills(); }catch(e){}
@@ -44,7 +46,10 @@ async function loadMonth(){
   try{ const {data}=await sb.from('loan_payments').select('*').eq('household_id',S.hh.id).order('paid_on'); S.loanPays=data||[]; }catch(e){ S.loanPays=[]; }
 }
 async function refresh(full){ if(full) await loadAll(); else await loadMonth(); render(); }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden && S.hh && S.user) refresh(true); });
+// ao voltar para o app: nada se atualizou há menos de 30 s; só o mês se a carga completa tem menos de 5 min; senão, tudo
+let lastLoad=0, lastFullLoad=0;
+document.addEventListener('visibilitychange',()=>{ if(document.hidden||!S.hh||!S.user) return; const now=Date.now();
+  if(now-lastLoad<30000) return; refresh(now-lastFullLoad>5*60000); });
 
 /* ---------- contas do mês ---------- */
 function billStatus(b){
