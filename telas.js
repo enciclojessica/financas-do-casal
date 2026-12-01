@@ -1,12 +1,22 @@
 /* ---------- telas ---------- */
 const FAB={inicio:['Lançar',()=>txForm()],lanc:['Lançar',()=>txForm()],orc:['Categoria',()=>catForm()],contas:['Conta',()=>billForm()],metas:['Caixinha',()=>goalForm()]};
 function render(){
+  if(simpleOn()&&(S.tab==='orc'||S.tab==='metas')) S.tab='inicio';
   $('#h-name').textContent=S.hh?.name||'A Duas';
   $('#m-label').textContent=`${MONTHS[S.m-1][0].toUpperCase()+MONTHS[S.m-1].slice(1)} de ${S.y}`;
   document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   $('#fab-l').textContent=FAB[S.tab][0]; $('#fab').onclick=FAB[S.tab][1];
-  $('#main').innerHTML=({inicio:vInicio,lanc:vLanc,orc:vOrc,contas:vContas,metas:vMetas})[S.tab]();
+  const M=$('#main');
+  if(S.tab==='inicio'&&simpleOn()&&isCur()){
+    M.innerHTML=todayHtml()+incomePromptHtml()+weekDueHtml()+momentHtml()+`<button class="link" data-x5="full" style="display:block;margin:18px auto 0">Ver tudo</button>`;
+    M.querySelectorAll('[data-bill]').forEach(el=>el.onclick=()=>billAction(el.dataset.bill)); M.querySelectorAll('[data-fat]').forEach(el=>el.onclick=()=>fatAction(el.dataset.fat));
+    return;
+  }
+  M.innerHTML=({inicio:vInicio,lanc:vLanc,orc:vOrc,contas:vContas,metas:vMetas})[S.tab]();
   bindRows();
+  if(S.tab==='lanc'){ const s=$('#srch'); if(s){ s.value=S.srchTerm||''; s.oninput=()=>{ S.srchTerm=s.value.trim(); clearTimeout(srchT); srchT=setTimeout(()=>runSearch(S.srchTerm),350); }; if(S.srchTerm) runSearch(S.srchTerm); } }
+  if(S.tab==='contas') bindCal();
+  M.querySelectorAll('#aheadsec [data-tx],#aheadin [data-tx]').forEach(el=>el.onclick=()=>txForm((S.cardAhead||[]).find(t=>t.id===el.dataset.tx)));
 }
 function totals(){ let rec=0,des=0; for(const t of S.tx){ if(t.kind==='receita') rec+=+t.amount; else des+=+t.amount; } return {rec,des,saldo:rec-des}; }
 function spentByCat(){ const m=new Map(); for(const t of S.tx) if(t.kind==='despesa'&&t.category_id) m.set(t.category_id,(m.get(t.category_id)||0)+ +t.amount); return m; }
@@ -16,8 +26,12 @@ const barHtml=(p,cls='')=>{ const w=Math.min(100,Math.max(0,p*100)); const c=cls
 function txRow(t){ const c=catById(t.category_id); const r=t.kind==='receita';
   const col=catColor(c);
   return `<button class="row" data-tx="${t.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c?.icon||WALI[t.wallet]||(r?'💰':'📦'))}</span><span class="t"><div>${esc(t.description||c?.name||'Sem descrição')}</div><small>${avatar(t.paid_by,16)} ${parts([shortDate(t.purchased_on||t.occurred_on),c?c.name:'Sem categoria',t.scope==='pessoal'&&t.kind==='despesa'?'só de '+memberName(t.paid_by):'',payLabel(t)])}</small></span><span class="v ${r?'in':'out'}">${r?'+':'−'} ${brl(t.amount)}</span></button>`; }
-function billRow(b){ const c=catById(b.category_id); const tag={ok:['ok','paga'],late:['late','atrasada'],soon:['soon','vence logo'],pend:['','a pagar']}[b.status];
-  return `<button class="row" data-bill="${b.id}">${dayCell(b.due)}<span class="t"><div>${esc(b.name)}</div><small><span class="pill ${tag[0]}">${tag[1]}</span> ${parts([b.label,c?.name])}</small></span><span class="v">${brl(b.amount)}</span></button>`; }
+function billRow(b){ const c=catById(b.category_id); const tag=b.card_id?['','💳 na fatura do '+(S.cards.find(k=>k.id===b.card_id)?.name||'cartão')]:{ok:['ok','paga'],late:['late','atrasada'],soon:['soon','vence logo'],pend:['','a pagar']}[b.status];
+  return `<button class="row" ${b.card_id?'data-billedit':'data-bill'}="${b.id}">${dayCell(b.due)}<span class="t"><div>${esc(b.name)}</div><small><span class="pill ${tag[0]}">${tag[1]}</span> ${parts([b.label,c?.name])}</small></span><span class="v">${brl(b.amount)}</span></button>`; }
+// linha do extrato com as marcas: fora do padrão, comentários e comprovante
+function txRowMain(t){ const n=S.ccount.get(t.id), r=oddTx(t);
+  const mark=(r?'<span class="odd">⚠️ acima do normal</span> ':'')+(n?`💬${n} `:'')+(t.receipt_path?'🧾 ':'');
+  return mark?txRow(t).replace('<small>','<small>'+mark):txRow(t); }
 
 function split(){
   const ms=S.members; if(ms.length<2) return null;
@@ -48,10 +62,13 @@ function chart(){
     <div class="legend"><span><i style="background:var(--in)"></i>Entrou</span><span><i style="background:var(--out)"></i>Saiu</span></div>
     <p class="muted" style="font-size:14px;margin:10px 0 0">Gasto médio: <b style="color:var(--ink)">${brl(avg)}</b> por mês.${sob.length>1&&(best.in-best.out)>0?` O mês que mais sobrou foi ${MONTHS[best.m-1]}, com ${brl(best.in-best.out)}.`:''} Toque num mês para abrir.</p>`;
 }
-function loanLine(l){ const back=!!l.returned_on;
-  return `<button class="row" data-loan="${l.id}">${dayCell(l.lent_on)}<span class="t"><div>${esc(memberName(l.lender))} → ${esc(memberName(l.borrower))}</div><small>${back?`<span class="pill ok">devolvido em ${fmtDate(l.returned_on)}</span> `:'<span class="pill soon">em aberto</span> '}${esc(l.note)}</small></span><span class="v">${brl(l.amount)}</span></button>`; }
-function loansBalance(){ const open=S.loans.filter(l=>!l.returned_on); if(S.members.length<2||!open.length) return null;
-  const [a,b]=S.members.map(m=>m.user_id); let net=0; open.forEach(l=>{ net+= (l.lender===a?1:-1)*(+l.amount); });
+const loanPaid=l=>S.loanPays.filter(p=>p.loan_id===l.id).reduce((a,p)=>a+ +p.amount,0);
+const loanLeft=l=>l.returned_on?0:Math.max(0,+l.amount-loanPaid(l));
+function loanLine(l){ const back=!!l.returned_on, pd=loanPaid(l);
+  const pill=back?`<span class="pill ok">devolvido em ${fmtDate(l.returned_on)}</span> `:pd>0?`<span class="pill soon">faltam ${brl(loanLeft(l))}</span> `:'<span class="pill soon">em aberto</span> ';
+  return `<button class="row" data-loan="${l.id}">${dayCell(l.lent_on)}<span class="t"><div>${esc(memberName(l.lender))} → ${esc(memberName(l.borrower))}</div><small>${pill}${esc(l.note)}</small></span><span class="v">${brl(l.amount)}</span></button>`; }
+function loansBalance(){ const open=S.loans.filter(l=>loanLeft(l)>0.004); if(S.members.length<2||!open.length) return null;
+  const [a,b]=S.members.map(m=>m.user_id); let net=0; open.forEach(l=>{ net+=(l.lender===a?1:-1)*loanLeft(l); });
   return {open, debtor: net>0?b:a, creditor: net>0?a:b, value:Math.abs(net)}; }
 
 function vales(){
@@ -88,8 +105,10 @@ function weekly(){
     ${top?`<p style="margin:6px 0 0">Onde mais foi dinheiro: ${tcat?esc(tcat.icon)+' '+esc(tcat.name):'sem categoria'}, ${brl(top[1])}.</p>`:''}
     ${saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(saved)}</b> nas caixinhas.</p>`:''}</div>`;
 }
-
 function vInicio(){
+  const inc={}; S.members.forEach(m=>inc[m.user_id]=0); S.tx.forEach(t=>{ if(t.kind==='receita'&&t.paid_by in inc) inc[t.paid_by]+=+t.amount; });
+  const missInc=S.members.filter(m=>!(inc[m.user_id]>0));
+  const ahead=S.cardAhead||[], cut=Date.now()-3*864e5, aheadNew=ahead.filter(t=>new Date(t.created_at).getTime()>=cut).slice(0,4);
   const {rec,des,saldo}=totals(); const pend=monthBills().filter(b=>!b.paid); const pendTot=pend.reduce((s,b)=>s+ +b.amount,0);
   const spent=spentByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
   const limTot=lim.reduce((s,c)=>s+ +c.monthly_limit,0), limSpent=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
@@ -103,23 +122,25 @@ function vInicio(){
     ${sp.rows.map(r=>`<div class="split">${avatar(r.m.user_id,36)}<div class="t"><b>${esc(r.m.display_name)}</b><small>${r.m.user_id===S.user.id?'Sua parte':'Parte dela'}: ${brl(r.due)} (${Math.round(r.share*100)}%). Pagou ${brl(r.paid)}.</small></div></div>`).join('')}
     ${debt&&cred?`<div class="result"><span>${esc(debt.m.display_name)} acerta ${brl(-debt.bal)} com ${esc(cred.m.display_name)}</span><button class="btn sm" data-settle="${debt.m.user_id}|${cred.m.user_id}|${(-debt.bal).toFixed(2)}">Acertado</button></div>`:`<div class="result"><span class="in">Tudo certo: cada uma pagou a sua parte.</span></div>`}</div>`; }
   else if(S.members.length<2) splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Quando a outra pessoa entrar na casa, aqui aparece quanto cabe a cada uma, proporcional ao que cada uma ganha.</small></div>`;
+  if(sp&&sp.casa>0&&sp.totInc>0&&missInc.length){ const m=missInc[0]; splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Falta lançar a entrada de ${esc(m.display_name)} em ${MONTHS[S.m-1]}. A divisão é proporcional ao que cada uma ganhou, então sem isso a conta sai errada. Quando lançar, aparece aqui quanto cabe a cada uma.</small><div class="actions" style="margin-top:10px"><button class="btn sm" data-incfor="${m.user_id}">Lançar entrada de ${esc(m.display_name)}</button></div></div>`; }
   return `<div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
-    <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>
+    <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
     ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Disso, ${brl(vl)} está nos vales e só serve para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>
+${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${valesHtml()}${starHtml}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
   ${(()=>{ const fs=faturas().filter(f=>f.total&&!f.paid); return fs.length?`<section><h2>Faturas</h2>${fs.map(fatRow).join('')}</section>`:''; })()}
   <section><h2>Orçamento ${lim.length?`<small>${brl(limSpent)} de ${brl(limTot)}</small>`:''}</h2>${lim.length?barHtml(limTot?limSpent/limTot:0)+alerts.map(a=>`<div class="spaced" style="padding:6px 0"><span>${esc(a.c.icon)} ${esc(a.c.name)}</span><span class="pill ${a.p>1?'late':'soon'}">${a.p>1?'passou do limite':Math.round(a.p*100)+'% usado'}</span></div>`).join(''):`<p class="empty">Ainda sem limites. Na aba Orçamento, toque numa categoria para definir quanto podem gastar por mês.</p>`}</section>
-  <section><h2>Últimos lançamentos</h2>${S.tx.length?S.tx.slice(0,6).map(txRow).join(''):'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}</section>`;
+  <section><h2>Últimos lançamentos</h2>${aheadNew.length?`<div id="aheadin">${aheadRows(aheadNew)}</div>`:''}${S.tx.length?S.tx.slice(0,6).map(txRowMain).join(''):aheadNew.length?'':'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}</section>`;
 }
 
 function vLanc(){
   const f=S.txFilter; const list=S.tx.filter(t=>f==='todos'||t.kind===f); const {rec,des}=totals();
-  return `<div class="pair"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>
+  return searchHtml()+`<div class="pair"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>
   <section><h2>Últimos 6 meses</h2>${chart()}</section>
   <section><div class="tabs" id="txseg">${[['todos','Tudo'],['despesa','Saídas'],['receita','Entradas']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
-  ${list.length?list.map(txRow).join(''):'<p class="empty">Nenhum lançamento aqui neste mês.</p>'}</section>
-  <section><h2>Empréstimos entre vocês</h2>${S.loans.length?S.loans.slice(0,10).map(loanLine).join(''):'<p class="empty">Quando uma emprestar dinheiro para a outra, registre aqui com a data e o valor.</p>'}<button class="btn sec loanbtn" data-newloan="1">Registrar empréstimo</button></section>`;
+  ${list.length?list.map(txRowMain).join(''):'<p class="empty">Nenhum lançamento aqui neste mês.</p>'}</section>${(S.cardAhead||[]).length?`<section id="aheadsec"><h2>No cartão, para a próxima fatura</h2><small class="muted" style="display:block;margin:-4px 0 6px">Compras feitas neste mês que só entram no mês da fatura.</small>${aheadRows(S.cardAhead)}</section>`:''}
+  <section><h2>Empréstimos entre vocês</h2>${S.loans.length?S.loans.slice(0,10).map(loanLine).join(''):'<p class="empty">Quando uma emprestar dinheiro para a outra, registre aqui com a data e o valor.</p>'}<button class="btn sec loanbtn" data-newloan="1">Registrar empréstimo</button></section>`+recvHtml();
 }
 
 function vOrc(){
@@ -127,21 +148,21 @@ function vOrc(){
   const withLim=exp.filter(c=>c.monthly_limit>0), noLim=exp.filter(c=>!(c.monthly_limit>0));
   const limTot=withLim.reduce((s,c)=>s+ +c.monthly_limit,0), sp=withLim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
   const semCat=S.tx.filter(t=>t.kind==='despesa'&&!t.category_id).reduce((s,t)=>s+ +t.amount,0);
-  const line=c=>{ const s=spent.get(c.id)||0, l=+c.monthly_limit||0, col=catColor(c); return `<button class="row cat" data-cat="${c.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v">${brl(s)}${l?` <small class="muted">de ${brl(l)}</small>`:''}</span></span>${l?barHtml(s/l)+(s>l?`<small class="out">Passou ${brl(s-l)} do limite</small>`:`<small>Ainda dá para gastar ${brl(l-s)}</small>`):'<small>Sem limite. Toque para definir.</small>'}</span></button>`; };
+  const line=c=>{ const s=spent.get(c.id)||0, l=+c.monthly_limit||0, col=catColor(c); return `<button class="row cat" data-cat="${c.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v">${brl(s)}${l?` <small class="muted">de ${brl(l)}</small>`:''}</span></span>${l?barHtml(s/l)+(s>l?`<small class="out">Passou ${brl(s-l)} do limite</small>`:`<small>Ainda dá para gastar ${brl(l-s)}</small>`):'<small>Sem limite. Toque para definir.</small>'}${cmpHtml(c.id)}</span></button>`; };
   return `<div class="pair"><div><span>Gasto nas categorias com limite</span><b>${brl(sp)} <small class="muted" style="font-size:16px">de ${brl(limTot)}</small></b></div></div>${limTot?barHtml(sp/limTot):''}
   <section><h2>Com limite</h2>${withLim.length?withLim.map(line).join(''):'<p class="empty">Toque numa categoria abaixo para definir quanto podem gastar por mês.</p>'}</section>
-  <section><h2>Sem limite</h2>${noLim.map(line).join('')}${semCat?`<div class="row cat"><span class="ic">📦</span><span class="t"><span class="spaced"><span>Sem categoria</span><span class="v">${brl(semCat)}</span></span></span></div>`:''}</section>
-  <section><h2>Entradas</h2>${S.cats.filter(c=>c.kind==='receita').map(c=>`<button class="row cat" data-cat="${c.id}"><span class="ic">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v in">${brl(S.tx.filter(t=>t.category_id===c.id).reduce((s,t)=>s+ +t.amount,0))}</span></span></span></button>`).join('')}</section>${subsHtml()}`;
+  ${suggestHtml()}<section><h2>Sem limite</h2>${noLim.map(line).join('')}${semCat?`<div class="row cat"><span class="ic">📦</span><span class="t"><span class="spaced"><span>Sem categoria</span><span class="v">${brl(semCat)}</span></span></span></div>`:''}</section>
+  <section><h2>Entradas</h2>${S.cats.filter(c=>c.kind==='receita').map(c=>`<button class="row cat" data-cat="${c.id}"><span class="ic">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v in">${brl(S.tx.filter(t=>t.category_id===c.id).reduce((s,t)=>s+ +t.amount,0))}</span></span>${cmpHtml(c.id)}</span></button>`).join('')}</section>${subsHtml()}`+incomesHtml()+eventsHtml();
 }
 
 function vContas(){
   const bills=monthBills(); const tot=bills.reduce((s,b)=>s+ +b.amount,0), paid=bills.filter(b=>b.paid).reduce((s,b)=>s+ +b.amount,0);
   const fix=bills.filter(b=>b.kind==='fixa'), par=bills.filter(b=>b.kind==='parcelada');
-  const ended=S.bills.filter(b=>!billForMonth(b));
-  return `<div class="pair"><div><span>Já pagas</span><b class="in">${brl(paid)}</b></div><div><span>Falta pagar</span><b>${brl(tot-paid)}</b></div></div>
+  const ended=S.bills.filter(b=>!billForMonth(b)&&b.kind!=='anual');
+  return `<div class="pair"><div><span>Já pagas</span><b class="in">${brl(paid)}</b></div><div><span>Falta pagar</span><b>${brl(tot-paid)}</b></div></div>${calHtml()}
   <section><h2>Faturas do cartão</h2>${S.cards.length?faturas().map(fatRow).join(''):'<p class="empty">Cadastre o cartão que vocês usam. As compras caem na fatura certa e as parcelas aparecem mês a mês.</p>'}<button class="btn sec loanbtn" data-newcard="1">Cadastrar cartão</button></section>
   <section><h2>Todo mês</h2>${fix.length?fix.map(billRow).join(''):'<p class="empty">Aluguel, luz, água, internet, celular. Toque em Conta para cadastrar.</p>'}</section>
-  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>
+  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>${annualHtml(true)}
   ${ended.length?`<section><h2>Fora deste mês</h2>${ended.map(b=>`<button class="row" data-billedit="${b.id}"><span class="ic">${esc(catById(b.category_id)?.icon||'🗓️')}</span><span class="t"><div>${esc(b.name)}</div><small>${b.kind==='parcelada'?`${b.installments}x de ${brl(b.amount)}, a partir de ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:(b.active?`começa em ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:'desativada')}</small></span><span class="v">${brl(b.amount)}</span></button>`).join('')}</section>`:''}
   <p class="note">Toque numa conta para marcar como paga. O pagamento entra no extrato sozinho.</p>`;
 }
@@ -154,7 +175,8 @@ function boxCard(g){ const s=goalSaved(g.id), mine=g.owner===S.user.id, can=g.ki
     <small class="muted">${eta(g)}${goalPlan(g)}${g.deadline?` Prazo: ${MONTHS[+g.deadline.slice(5,7)-1]} de ${g.deadline.slice(0,4)}.`:''}</small>
     ${last.map(e=>`<button class="row" data-entry="${e.id}" ${can?'':'disabled'}>${dayCell(e.occurred_on)}<span class="t"><div>${esc(e.note||(e.amount<0?'Retirada':'Guardado'))}</div><small>${avatar(e.created_by,16)} ${esc(memberName(e.created_by))}</small></span><span class="v ${e.amount<0?'out':'in'}">${e.amount<0?'−':'+'} ${brl(Math.abs(e.amount))}</span></button>`).join('')}
     ${can?`<div class="actions"><button class="btn sm" data-aporte="${g.id}">Guardar</button><button class="btn sm sec" data-retirar="${g.id}">Retirar</button>${g.kind==='surpresa'?`<button class="btn sm sec" data-reveal="${g.id}">Revelar</button>`:''}</div>`:''}</div>`; }
-function vMetas(){
+function vMetas(){ return reserveHtml()+goalsHtml()+debtsHtml(); }
+function goalsHtml(){
   const j=S.goals.filter(g=>g.kind==='junta'), ind=S.goals.filter(g=>g.kind==='individual'), sur=S.goals.filter(g=>g.kind==='surpresa');
   const hid=S.hidden.flatMap(h=>Array(h.total).fill(h.owner));
   if(!S.goals.length&&!hid.length) return `<section><h2>Nenhuma caixinha ainda</h2><p class="empty">Toque em Caixinha para criar a primeira. Pode ser de vocês duas, só sua, ou uma surpresa que só você vê.</p></section>`+wishesHtml();
@@ -197,4 +219,3 @@ function bindRows(){
   M.querySelectorAll('[data-newloan]').forEach(el=>el.onclick=()=>loanForm());
   M.querySelectorAll('#txseg button').forEach(el=>el.onclick=()=>{S.txFilter=el.dataset.f;render();});
 }
-

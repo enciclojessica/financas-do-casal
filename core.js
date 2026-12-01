@@ -1,3 +1,4 @@
+/* A Duas: utilitários, estado e entrada. */
 const sb = supabase.createClient('https://zagvmuqoqqpqzznzchxp.supabase.co', 'sb_publishable__y8AE_uUvIXmTtOsZuiX4w_6QBJKbp5');
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,8 +15,8 @@ const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','ago
 const MON=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const dayCell = s => { const [,m,d]=s.split('-'); return `<span class="d">${+d}<small>${MON[+m-1]}</small></span>`; };
 const parts = a => a.filter(Boolean).map(esc).join(', ');
-
-const S = { user:null, hh:null, members:[], cats:[], bills:[], goals:[], entries:[], tx:[], billPaid:new Map(), tab:'inicio', y:0, m:0, txFilter:'todos', avatars:{}, hidden:[], settles:[], recent:[], hist:[], loans:[], cards:[], cardPays:[], shop:[], wishes:[] };
+const S = { user:null, hh:null, members:[], cats:[], bills:[], goals:[], entries:[], tx:[], billPaid:new Map(), tab:'inicio', y:0, m:0, txFilter:'todos', avatars:{}, hidden:[], settles:[], recent:[], hist:[], loans:[], cards:[], cardPays:[], shop:[], wishes:[],
+  incomes:[], events:[], evSpent:new Map(), challenges:[], chTx:{}, recv:[], prevSobra:null, ccount:new Map(), checkins:[], lanDays:[], debts:[], shopUrls:{}, cardAhead:[], loanPays:[] };
 { const d=new Date(); S.y=d.getFullYear(); S.m=d.getMonth()+1; }
 const monthStart = () => ymd(S.y,S.m,1);
 const nextMonthStart = () => S.m===12?ymd(S.y+1,1,1):ymd(S.y,S.m+1,1);
@@ -40,6 +41,18 @@ function toast(t){ const el=document.createElement('div'); el.className='toast';
 function show(v){ ['v-auth','v-onb','v-app'].forEach(id=>$('#'+id).classList.toggle('hidden', id!==v)); }
 function msg(el,t,ok){ $(el).innerHTML = t?`<div class="msg ${ok?'ok':'err'}">${esc(t)}</div>`:''; }
 function errText(e){ const m=e?.message||String(e); if(/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if(/Email not confirmed/i.test(m)) return 'Falta confirmar o e-mail. Abra o link que enviamos e depois entre.'; if(/already registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; return m; }
+/* ---------- utilitários compartilhados ---------- */
+const cardById = id => S.cards.find(c=>c.id===id);
+function addMonths(y,m,k){ const d=new Date(y,m-1+k,1); return [d.getFullYear(),d.getMonth()+1]; }
+const DAY=864e5;
+const curMonthIdx=()=>{ const n=new Date(); return (S.y-n.getFullYear())*12+(S.m-n.getMonth()-1); };
+const ls=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem(k); if(v===null) localStorage.removeItem(k); else localStorage.setItem(k,v); }catch{ return null; } };
+const nrm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().trim();
+const isMoney=t=>t.wallet!=='va'&&t.wallet!=='vr';
+const isCur=()=>{ const n=new Date(); return S.y===n.getFullYear()&&S.m===n.getMonth()+1; };
+const DOW=['domingo','segunda','terça','quarta','quinta','sexta','sábado'];
+const isoD=d=>ymd(d.getFullYear(),d.getMonth()+1,d.getDate());
+const weekStart=(d=new Date())=>{ const x=new Date(d.getFullYear(),d.getMonth(),d.getDate()); x.setDate(x.getDate()-((x.getDay()+6)%7)); return isoD(x); };
 
 /* ---------- entrada ---------- */
 let authMode='login';
@@ -55,9 +68,12 @@ $('#f-auth').onsubmit=async e=>{
 };
 $('#a-forgot').onclick=async()=>{ const email=$('#a-email').value.trim(); if(!email) return msg('#a-msg','Digite seu e-mail no campo acima.');
   const {error}=await sb.auth.resetPasswordForEmail(email,{redirectTo:location.origin}); msg('#a-msg',error?errText(error):'Enviamos um link para criar uma senha nova.',!error); };
-
-
 async function boot(){
+  await enterApp();
+  if(S.user) showLock();
+  try{ const u=new URL(location.href); if(u.searchParams.has('lancar')&&S.hh){ history.replaceState(null,'','/'); if(!$('#lock')) txForm(null,{quick:true}); else { const iv=setInterval(()=>{ if(!$('#lock')){ clearInterval(iv); txForm(null,{quick:true}); } },400); } } }catch(e){}
+}
+async function enterApp(){
   if(!S.user){ show('v-auth'); return; }
   const {data,error}=await sb.from('members').select('household_id, display_name, households(id,name,invite_code)').eq('user_id',S.user.id).limit(1);
   if(error){ show('v-auth'); msg('#a-msg',errText(error)); return; }
@@ -70,53 +86,3 @@ $('#o-create').onclick=async()=>{ const name=$('#o-name').value.trim(); if(!name
 $('#o-join').onclick=async()=>{ const name=$('#o-name').value.trim(), code=$('#o-code').value.trim(); if(!name) return msg('#o-msg','Digite seu nome.'); if(!code) return msg('#o-msg','Digite o código de convite.');
   const {error}=await sb.rpc('join_household',{p_code:code,p_display_name:name}); if(error) return msg('#o-msg',errText(error)); boot(); };
 $('#o-logout').onclick=()=>sb.auth.signOut();
-
-/* ---------- dados ---------- */
-async function loadAll(){
-  const hh=S.hh.id;
-  const [m,c,b,g,e]=await Promise.all([
-    sb.from('members').select('*').eq('household_id',hh),
-    sb.from('categories').select('*').eq('household_id',hh).order('name'),
-    sb.from('bills').select('*').eq('household_id',hh).order('due_day'),
-    sb.from('goals').select('*').eq('household_id',hh).order('created_at'),
-    sb.from('goal_entries').select('*').eq('household_id',hh).order('occurred_on',{ascending:false}),
-  ]);
-  S.members=m.data||[]; S.cats=c.data||[]; S.bills=b.data||[]; S.goals=g.data||[]; S.entries=e.data||[];
-  S.avatars={}; const paths=S.members.filter(x=>x.avatar_path).map(x=>x.avatar_path);
-  if(paths.length){ const {data:su}=await sb.storage.from('avatars').createSignedUrls(paths,3600); (su||[]).forEach((x,i)=>{ const mm=S.members.find(y=>y.avatar_path===(x.path||paths[i])); if(mm&&x.signedUrl) S.avatars[mm.user_id]=x.signedUrl; }); }
-  const {data:hs}=await sb.rpc('hidden_surprises',{hh}); S.hidden=hs||[];
-  const d14=new Date(); d14.setDate(d14.getDate()-13);
-  const {data:rc}=await sb.from('transactions').select('amount,kind,category_id,occurred_on').eq('household_id',hh).eq('kind','despesa').gte('occurred_on',ymd(d14.getFullYear(),d14.getMonth()+1,d14.getDate())); S.recent=rc||[];
-  const [cd,sh,wi]=await Promise.all([sb.from('cards').select('*').eq('household_id',hh).order('created_at'),sb.from('shopping_items').select('*').eq('household_id',hh).order('created_at'),sb.from('wishes').select('*').eq('household_id',hh).order('created_at')]);
-  S.cards=cd.data||[]; S.shop=sh.data||[]; S.wishes=wi.data||[];
-  const {data:lo}=await sb.from('loans').select('*').eq('household_id',hh).order('lent_on',{ascending:false}); S.loans=lo||[];
-  const {data:hhd}=await sb.from('households').select('*').eq('id',hh).single(); if(hhd) S.hh=hhd;
-  await loadMonth();
-}
-async function loadMonth(){
-  const hh=S.hh.id;
-  const h0=new Date(S.y,S.m-6,1); const histStart=ymd(h0.getFullYear(),h0.getMonth()+1,1);
-  const [t,p,st,hi,cp]=await Promise.all([
-    sb.from('transactions').select('*').eq('household_id',hh).gte('occurred_on',monthStart()).lt('occurred_on',nextMonthStart()).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}),
-    sb.from('transactions').select('id,bill_id').eq('household_id',hh).eq('bill_month',monthStart()).not('bill_id','is',null),
-    sb.from('settlements').select('*').eq('household_id',hh).eq('month',monthStart()),
-    sb.from('transactions').select('amount,kind,occurred_on,category_id,description,bill_id,card_id').eq('household_id',hh).gte('occurred_on',histStart).lt('occurred_on',nextMonthStart()),
-    sb.from('card_payments').select('*').eq('household_id',hh).eq('month',monthStart()),
-  ]);
-  if(t.error) toast(errText(t.error));
-  S.tx=t.data||[]; S.billPaid=new Map((p.data||[]).map(r=>[r.bill_id,r.id])); S.settles=st.data||[]; S.hist=hi.data||[]; S.cardPays=cp.data||[];
-}
-async function refresh(full){ if(full) await loadAll(); else await loadMonth(); render(); }
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden && S.hh && S.user) refresh(true); });
-
-/* ---------- contas do mês ---------- */
-function billForMonth(b){
-  const [sy,sm]=b.start_month.split('-').map(Number); const idx=(S.y-sy)*12+(S.m-sm);
-  if(idx<0) return null; if(b.kind==='parcelada' && idx>=b.installments) return null; if(!b.active && !S.billPaid.has(b.id)) return null;
-  const day=Math.min(b.due_day,daysIn(S.y,S.m)); const due=ymd(S.y,S.m,day);
-  const paid=S.billPaid.has(b.id); const t=todayStr();
-  let status='pend'; if(paid) status='ok'; else if(due<t) status='late'; else { const diff=(new Date(due)-new Date(t))/864e5; if(diff<=5) status='soon'; }
-  return { ...b, due, idx, paid, status, label: b.kind==='parcelada'?`parcela ${idx+1} de ${b.installments}`:'' };
-}
-const monthBills = () => S.bills.map(billForMonth).filter(Boolean).sort((a,b)=>a.due.localeCompare(b.due));
-
