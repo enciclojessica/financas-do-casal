@@ -112,7 +112,7 @@ async function loadCCount(){ S.ccount=new Map(); const ids=S.tx.map(t=>t.id); if
   const {data}=await sb.from('tx_comments').select('tx_id').in('tx_id',ids.slice(0,300)); (data||[]).forEach(c=>S.ccount.set(c.tx_id,(S.ccount.get(c.tx_id)||0)+1)); }
 async function loadCheckins(){ const {data}=await sb.from('week_checkins').select('week_start,saved').eq('household_id',S.hh.id).order('week_start',{ascending:false}).limit(60); S.checkins=data||[]; }
 async function loadLanDays(){ const d=new Date(); d.setDate(d.getDate()-70);
-  const {data}=await sb.from('transactions').select('created_at').eq('household_id',S.hh.id).is('bill_id',null).is('income_id',null).gte('created_at',d.toISOString()).limit(2000);
+  const {data}=await sb.from('transactions').select('created_at').eq('household_id',S.hh.id).is('bill_id',null).is('income_id',null).gte('created_at',isoD(d)).limit(2000);
   S.lanDays=[...new Set((data||[]).map(x=>isoD(new Date(x.created_at))))]; }
 async function loadDebts(){ const {data}=await sb.from('debts').select('*').eq('household_id',S.hh.id).eq('active',true).order('created_at'); S.debts=data||[]; }
 async function loadCardAhead(){ const a=monthStart(), [ny,nm]=addMonths(S.y,S.m,1), z=ymd(ny,nm,1);

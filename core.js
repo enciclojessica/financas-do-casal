@@ -1,5 +1,17 @@
 /* A Duas: utilitários, estado e entrada. */
-const sb = supabase.createClient('https://zagvmuqoqqpqzznzchxp.supabase.co', 'sb_publishable__y8AE_uUvIXmTtOsZuiX4w_6QBJKbp5');
+// Sem internet ao abrir, o login guardado pode estar vencido, e renová-lo exige rede: a biblioteca seguraria cada consulta
+// por até 30 s. Nesse caso (e só nele) ela enxerga o login como válido, apenas na memória, e o app lê os dados guardados
+// no celular. Nada muda no que fica gravado; quando a internet volta, o app recarrega (sistema.js) e renova o login.
+const AUTH_KEY='sb-zagvmuqoqqpqzznzchxp-auth-token', startedOffline=!navigator.onLine;
+const offlineAuthStorage={
+  getItem(k){ const v=localStorage.getItem(k); if(k!==AUTH_KEY||!v) return v;
+    try{ const s=JSON.parse(v); if(s.expires_at&&s.expires_at*1000<Date.now()+120000){ s.expires_at=Math.floor(Date.now()/1000)+3600; return JSON.stringify(s); } }catch{} return v; },
+  setItem(k,v){ if(k===AUTH_KEY){ try{ const s=JSON.parse(v), real=JSON.parse(localStorage.getItem(k)||'null'); if(real&&real.access_token===s.access_token){ s.expires_at=real.expires_at; v=JSON.stringify(s); } }catch{} } localStorage.setItem(k,v); },
+  removeItem(k){ localStorage.removeItem(k); },
+};
+const sb = (()=>{ let useOffline=false; try{ useOffline=startedOffline&&!!localStorage.getItem(AUTH_KEY); }catch{}
+  return useOffline?supabase.createClient('https://zagvmuqoqqpqzznzchxp.supabase.co', 'sb_publishable__y8AE_uUvIXmTtOsZuiX4w_6QBJKbp5',{auth:{storage:offlineAuthStorage}})
+    :supabase.createClient('https://zagvmuqoqqpqzznzchxp.supabase.co', 'sb_publishable__y8AE_uUvIXmTtOsZuiX4w_6QBJKbp5'); })();
 const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const brl = n => (Number(n)||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
@@ -40,7 +52,7 @@ const shortDate = s => { const [,m,d]=s.split('-'); return `${+d} ${MON[+m-1]}`;
 function toast(t){ const el=document.createElement('div'); el.className='toast'; el.textContent=t; document.body.appendChild(el); setTimeout(()=>el.remove(),2200); }
 function show(v){ ['v-auth','v-onb','v-app'].forEach(id=>$('#'+id).classList.toggle('hidden', id!==v)); }
 function msg(el,t,ok){ $(el).innerHTML = t?`<div class="msg ${ok?'ok':'err'}">${esc(t)}</div>`:''; }
-function errText(e){ const m=e?.message||String(e); if(/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if(/Email not confirmed/i.test(m)) return 'Falta confirmar o e-mail. Abra o link que enviamos e depois entre.'; if(/already registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; return m; }
+function errText(e){ const m=e?.message||String(e); if(/Invalid login/i.test(m)) return 'E-mail ou senha incorretos.'; if(/Email not confirmed/i.test(m)) return 'Falta confirmar o e-mail. Abra o link que enviamos e depois entre.'; if(/already registered/i.test(m)) return 'Este e-mail já tem conta. Use Entrar.'; if(!navigator.onLine||/Failed to fetch|NetworkError|Load failed|Network request failed/i.test(m)) return 'Sem internet. Tente de novo quando a conexão voltar.'; return m; }
 /* ---------- utilitários compartilhados ---------- */
 const cardById = id => S.cards.find(c=>c.id===id);
 function addMonths(y,m,k){ const d=new Date(y,m-1+k,1); return [d.getFullYear(),d.getMonth()+1]; }

@@ -123,3 +123,11 @@ async function checkVersion(){ if(verBusy) return; verBusy=true;
 checkVersion();
 document.addEventListener('visibilitychange',()=>{ if(!document.hidden) checkVersion(); });
 setInterval(()=>{ if(!document.hidden) checkVersion(); },5*60000);
+
+/* ---------- uso sem internet ---------- */
+if('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(()=>{});
+$('header').insertAdjacentHTML('afterend','<div id="offline" class="offline hidden" role="status">Sem internet. Mostrando os últimos dados salvos neste celular; para lançar, espere a conexão voltar.</div>');
+function paintOnline(){ $('#offline').classList.toggle('hidden',navigator.onLine); }
+paintOnline();
+window.addEventListener('offline',paintOnline);
+window.addEventListener('online',()=>{ paintOnline(); if(startedOffline) location.reload(); else if(S.hh&&S.user) refresh(true); });

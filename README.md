@@ -22,6 +22,7 @@ Os scripts são carregados nesta ordem pelo `index.html`:
 | `inicio.js` | Cartões da tela inicial: gastar hoje, sobra, previsão, desafios, modo simples, momento da semana, sequências, gastos fora do padrão, retrospectiva, lista da casa |
 | `sistema.js` | Privacidade, senha ao abrir, avisos no celular, leitura de nota fiscal, atualização automática |
 | `start.js` | Liga os botões fixos e inicia a sessão |
+| `sw.js` | Avisos no celular e uso sem internet: guarda os arquivos do app e a última resposta de cada consulta ao banco |
 | `app.css` | Todos os estilos |
 
 Cada função é definida uma única vez. Ao publicar uma mudança, troque o número em `version.txt`: os celulares abertos recarregam sozinhos.
@@ -37,5 +38,11 @@ node testes/run.js <pasta-da-versão-A> 2026-12-05 a.json
 node testes/run.js <pasta-da-versão-B> 2026-12-05 b.json
 python3 testes/compare.py a.json b.json
 ```
+
+Outros testes:
+
+- `node testes/visibilidade.js <pasta>`: quantas consultas o app faz ao voltar para a frente.
+- `node testes/offline.js <pasta>`: abrir e ler sem internet (banco simulado no navegador).
+- `node testes/offline-real.js <pasta>`: abrir sem internet com a biblioteca real do Supabase e o login vencido.
 
 Requer Node com Playwright. As pastas `testes/` e `supabase/` não são publicadas (`.vercelignore`).
