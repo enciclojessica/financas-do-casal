@@ -21,7 +21,7 @@ const norm = h => (h || '')
   }, { fix });
   await ctx.route('**/*', async route => {
     const url = new URL(route.request().url());
-    if (url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase')) return route.fulfill({ status: 200, contentType: 'application/javascript', body: MOCK });
+    if ((url.hostname === 'cdn.jsdelivr.net' && url.pathname.includes('supabase')) || (url.hostname === 'app.test' && url.pathname.startsWith('/vendor/supabase-js'))) return route.fulfill({ status: 200, contentType: 'application/javascript', body: MOCK });
     if (url.hostname === 'app.test') {
       let p = decodeURIComponent(url.pathname); if (p === '/') p = '/index.html';
       const f = path.join(DIR, p);
