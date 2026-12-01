@@ -26,6 +26,8 @@ Os scripts são carregados nesta ordem pelo `index.html`:
 
 Cada função é definida uma única vez. Ao publicar uma mudança, troque o número em `version.txt`: os celulares abertos recarregam sozinhos.
 
+Publicação: cada envio para a branch `main` no GitHub publica sozinho no Vercel.
+
 ## Testes
 
 `testes/` roda o app num navegador automatizado, com um banco simulado (dados fictícios), e registra o HTML de cada tela e cada gravação feita no banco. Serve para comparar duas versões e garantir que uma mudança não alterou o resto.
