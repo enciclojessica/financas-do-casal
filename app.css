@@ -312,6 +312,11 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
   .brand b{display:none}
   nav button{padding:9px 12px}
 }
+@media (min-width:1024px) and (max-width:1339px){
+  .bento>.hero{grid-template-columns:minmax(0,1fr)}
+  .hero .big{font-size:52px}
+  .hero .flow{grid-column:1;grid-row:auto;margin-top:16px}
+}
 @media (min-width:1500px){
   main{columns:3}
 }
