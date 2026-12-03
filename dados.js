@@ -43,9 +43,9 @@ async function loadMonth(){
   try{ if(S.events.length) await loadEvSpent(); }catch(e){}
   try{ await loadCCount(); }catch(e){}
   try{ await loadCardAhead(); }catch(e){ S.cardAhead=[]; }
-  // últimos lançados de verdade: pela hora em que foram lançados, de qualquer mês (parcelas da mesma compra contam uma vez só)
+  // últimos lançados de verdade: pela hora em que foram lançados, de qualquer mês (parcelas da mesma compra contam uma vez só; salários e contas fixas no cartão, que o app cria sozinho, ficam de fora)
   try{ const {data}=await sb.from('transactions').select('*').eq('household_id',hh).order('created_at',{ascending:false}).order('inst_n',{ascending:true,nullsFirst:true}).limit(60);
-    const seen=new Set(); S.lastIn=(data||[]).filter(t=>{ if(!t.group_id) return true; if(seen.has(t.group_id)) return false; seen.add(t.group_id); return true; }).slice(0,8); }catch(e){ S.lastIn=null; }
+    const seen=new Set(); S.lastIn=(data||[]).filter(t=>!t.income_id&&!(t.bill_id&&t.card_id)).filter(t=>{ if(!t.group_id) return true; if(seen.has(t.group_id)) return false; seen.add(t.group_id); return true; }).slice(0,8); }catch(e){ S.lastIn=null; }
   try{ const {data}=await sb.from('loan_payments').select('*').eq('household_id',S.hh.id).order('paid_on'); S.loanPays=data||[]; }catch(e){ S.loanPays=[]; }
 }
 async function refresh(full){ if(full) await loadAll(); else await loadMonth(); render(); }
