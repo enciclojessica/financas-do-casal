@@ -17,6 +17,7 @@ function render(){
   if(S.tab==='lanc'){ const s=$('#srch'); if(s){ s.value=S.srchTerm||''; s.oninput=()=>{ S.srchTerm=s.value.trim(); clearTimeout(srchT); srchT=setTimeout(()=>runSearch(S.srchTerm),350); }; if(S.srchTerm) runSearch(S.srchTerm); } }
   if(S.tab==='contas') bindCal();
   M.querySelectorAll('#aheadsec [data-tx],#aheadin [data-tx]').forEach(el=>el.onclick=()=>txForm((S.cardAhead||[]).find(t=>t.id===el.dataset.tx)));
+  M.querySelectorAll('.lastin[data-tx]').forEach(el=>el.onclick=()=>txForm((S.lastIn||[]).find(t=>t.id===el.dataset.tx)));
 }
 function totals(){ let rec=0,des=0; for(const t of S.tx){ if(t.kind==='receita') rec+=+t.amount; else des+=+t.amount; } return {rec,des,saldo:rec-des}; }
 function spentByCat(){ const m=new Map(); for(const t of S.tx) if(t.kind==='despesa'&&t.category_id) m.set(t.category_id,(m.get(t.category_id)||0)+ +t.amount); return m; }
@@ -171,7 +172,7 @@ ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
   ${(()=>{ const fs=faturas().filter(f=>f.total&&!f.paid); return fs.length?`<section><h2>Faturas</h2>${fs.map(fatRow).join('')}</section>`:''; })()}
   <section><h2>Orçamento ${lim.length?`<small>${brl(limSpent)} de ${brl(limTot)}</small>`:''}</h2>${lim.length?barHtml(limTot?limSpent/limTot:0)+alerts.map(a=>`<div class="spaced" style="padding:6px 0"><span>${esc(a.c.icon)} ${esc(a.c.name)}</span><span class="pill ${a.p>1?'late':'soon'}">${a.p>1?'passou do limite':Math.round(a.p*100)+'% usado'}</span></div>`).join(''):`<p class="empty">Ainda sem limites. Na aba Orçamento, toque numa categoria para definir quanto podem gastar por mês.</p>`}</section>
-  <section class="tl"><h2>Últimos lançamentos</h2>${aheadNew.length?`<div id="aheadin">${aheadRows(aheadNew)}</div>`:''}${S.tx.length?S.tx.slice(0,6).map(txRowMain).join(''):aheadNew.length?'':'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}</section>`;
+  <section class="tl"><h2>Últimos lançamentos</h2>${isCur()&&S.lastIn?(S.lastIn.length?S.lastIn.map(t=>(t.card_id&&t.occurred_on>=nextMonthStart()?aheadRows([t]):txRowMain(t)).replace('class="row"','class="row lastin"')).join(''):'<p class="empty">Nada lançado ainda. Toque em Lançar para registrar o primeiro gasto.</p>'):`${aheadNew.length?`<div id="aheadin">${aheadRows(aheadNew)}</div>`:''}${S.tx.length?S.tx.slice(0,6).map(txRowMain).join(''):aheadNew.length?'':'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}`}</section>`;
 }
 
 function vLanc(){
