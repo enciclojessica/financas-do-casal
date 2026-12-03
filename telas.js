@@ -106,6 +106,31 @@ function weekly(){
     ${saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(saved)}</b> nas caixinhas.</p>`:''}</div>`;
 }
 // rosca dos gastos por categoria: só aparece na versão de computador (.desk-only no app.css)
+// medidor do orçamento (só no computador): quanto do limite do mês já foi usado
+function gaugeHtml(){
+  const spent=spentByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
+  let p,lbl,sub;
+  if(lim.length){ const t=lim.reduce((s,c)=>s+ +c.monthly_limit,0), u=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0); p=t?u/t:0; lbl='do orçamento'; sub=`<b>${brl(u)}</b> de ${brl(t)}`; }
+  else { const bs=monthBills(); if(!bs.length) return ''; const pg=bs.filter(b=>b.paid).length; p=pg/bs.length; lbl='das contas pagas'; sub=`<b>${pg}</b> de ${bs.length} contas`; }
+  const R=54,C=2*Math.PI*R,A=C*.75,v=Math.min(1,p)*A;
+  return `<section class="desk-only gz"><h2>${lim.length?'Orçamento do mês':'Contas do mês'}</h2>
+    <svg viewBox="0 0 140 128" role="img" aria-label="${Math.round(p*100)}% ${lbl}"><defs><linearGradient id="gzg" x1="0" x2="1"><stop offset="0" stop-color="#FF9A56"/><stop offset=".55" stop-color="#D362A4"/><stop offset="1" stop-color="#A30262"/></linearGradient></defs>
+    <g transform="rotate(135 70 70)"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--soft)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${A.toFixed(1)} ${C.toFixed(1)}"/>
+    ${v>0.5?`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p>1?'var(--out)':'url(#gzg)'}" stroke-width="12" stroke-linecap="round" stroke-dasharray="${v.toFixed(1)} ${C.toFixed(1)}"/>`:''}</g>
+    <text x="70" y="72" text-anchor="middle" class="gz-n">${Math.round(p*100)}%</text><text x="70" y="90" text-anchor="middle" class="gz-l">${lbl}</text></svg>
+    <p class="gz-s">${sub}</p></section>`;
+}
+// saídas dos últimos 6 meses com a variação contra o mês anterior (só no computador)
+function sparkHtml(){
+  const ms=[]; for(let i=5;i>=0;i--){ const d=new Date(S.y,S.m-1-i,1); ms.push({y:d.getFullYear(),m:d.getMonth()+1,v:0}); }
+  for(const t of S.hist){ if(t.kind!=='despesa') continue; const [y,m]=t.occurred_on.split('-').map(Number); const mo=ms.find(x=>x.y===y&&x.m===m); if(mo) mo.v+=+t.amount; }
+  const cur=ms[5], prev=ms[4]; cur.v=totals().des; if(!ms.some(x=>x.v)) return '';
+  const max=Math.max(1,...ms.map(x=>x.v));
+  const d=prev.v>0?(cur.v-prev.v)/prev.v:null;
+  const badge=d===null?'':`<span class="sp-b ${d>0?'up':'down'}">${d>0?'▲':'▼'} ${Math.abs(Math.round(d*100))}% vs ${MON[prev.m-1]}</span>`;
+  return `<section class="desk-only sp"><h2>Saídas</h2><p class="sp-n"><b>${brl(cur.v)}</b>${badge}</p>
+    <div class="sp-bars">${ms.map((x,i)=>`<div class="${i===5?'cur':''}"><i style="height:${Math.max(4,x.v/max*100).toFixed(1)}%"></i><small>${MON[x.m-1]}</small></div>`).join('')}</div></section>`;
+}
 function donutHtml(){
   const sp=[...spentByCat()].map(([id,v])=>({c:catById(id),v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
   const semCat=S.tx.filter(t=>t.kind==='despesa'&&!t.category_id).reduce((s,t)=>s+ +t.amount,0);
@@ -138,15 +163,15 @@ function vInicio(){
     ${debt&&cred?`<div class="result"><span>${esc(debt.m.display_name)} acerta ${brl(-debt.bal)} com ${esc(cred.m.display_name)}</span><button class="btn sm" data-settle="${debt.m.user_id}|${cred.m.user_id}|${(-debt.bal).toFixed(2)}">Acertado</button></div>`:`<div class="result"><span class="in">Tudo certo: cada uma pagou a sua parte.</span></div>`}</div>`; }
   else if(S.members.length<2) splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Quando a outra pessoa entrar na casa, aqui aparece quanto cabe a cada uma, proporcional ao que cada uma ganha.</small></div>`;
   if(sp&&sp.casa>0&&sp.totInc>0&&missInc.length){ const m=missInc[0]; splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Falta lançar a entrada de ${esc(m.display_name)} em ${MONTHS[S.m-1]}. A divisão é proporcional ao que cada uma ganhou, então sem isso a conta sai errada. Quando lançar, aparece aqui quanto cabe a cada uma.</small><div class="actions" style="margin-top:10px"><button class="btn sm" data-incfor="${m.user_id}">Lançar entrada de ${esc(m.display_name)}</button></div></div>`; }
-  return `<div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
+  return `<div class="bento"><div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
     <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
-    ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Disso, ${brl(vl)} está nos vales e só serve para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>
-${donutHtml()}${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
+    ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Disso, ${brl(vl)} está nos vales e só serve para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
+${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${valesHtml()}${starHtml}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
   ${(()=>{ const fs=faturas().filter(f=>f.total&&!f.paid); return fs.length?`<section><h2>Faturas</h2>${fs.map(fatRow).join('')}</section>`:''; })()}
   <section><h2>Orçamento ${lim.length?`<small>${brl(limSpent)} de ${brl(limTot)}</small>`:''}</h2>${lim.length?barHtml(limTot?limSpent/limTot:0)+alerts.map(a=>`<div class="spaced" style="padding:6px 0"><span>${esc(a.c.icon)} ${esc(a.c.name)}</span><span class="pill ${a.p>1?'late':'soon'}">${a.p>1?'passou do limite':Math.round(a.p*100)+'% usado'}</span></div>`).join(''):`<p class="empty">Ainda sem limites. Na aba Orçamento, toque numa categoria para definir quanto podem gastar por mês.</p>`}</section>
-  <section><h2>Últimos lançamentos</h2>${aheadNew.length?`<div id="aheadin">${aheadRows(aheadNew)}</div>`:''}${S.tx.length?S.tx.slice(0,6).map(txRowMain).join(''):aheadNew.length?'':'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}</section>`;
+  <section class="tl"><h2>Últimos lançamentos</h2>${aheadNew.length?`<div id="aheadin">${aheadRows(aheadNew)}</div>`:''}${S.tx.length?S.tx.slice(0,6).map(txRowMain).join(''):aheadNew.length?'':'<p class="empty">Nada lançado neste mês. Toque em Lançar para registrar o primeiro gasto.</p>'}</section>`;
 }
 
 function vLanc(){
