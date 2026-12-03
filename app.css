@@ -207,89 +207,133 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
 /* marca na barra lateral: só aparece na versão de computador */
 .brand{display:none}
 
-/* ===== versão de computador (telas largas): cara de site, com barra lateral e painel em cartões ===== */
+/* ===== versão de computador (telas largas): cara de site =====
+   Mistura das referências: barra de cima com abas em pílula (painel de saúde), botão escuro arredondado (canvas de projeto),
+   número grande com selo de variação (painel de workflows), medidor circular (energia eólica), rosca por categoria (custos)
+   e linha do tempo nos lançamentos. Cores: só as da bandeira. */
+.bento{display:contents}
 @media (min-width:1024px){
-  :root{--page:#f4f4f7;--shadow:0 1px 2px rgba(20,22,30,.04),0 10px 28px rgba(20,22,30,.06)}
-  :root[data-theme=dark]{--page:#0e1013;--shadow:0 1px 2px rgba(0,0,0,.3)}
+  :root{--page:#f6f2f4;--shadow:0 1px 2px rgba(60,20,40,.04),0 12px 32px rgba(60,20,40,.06);--r:26px}
+  :root[data-theme=dark]{--page:#100d0f;--shadow:0 1px 2px rgba(0,0,0,.35)}
   html,body{background:var(--page)}
 
-  /* barra lateral */
-  #v-app{padding-left:256px}
-  nav{top:0;bottom:0;left:0;right:auto;width:256px;flex-direction:column;justify-content:flex-start;gap:2px;padding:164px 16px 24px;border-top:0;border-right:1px solid var(--line);background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}
-  nav button{flex:none;width:100%;flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 14px;border-radius:12px;font-size:15px;font-weight:600}
-  nav button:hover{background:var(--soft);color:var(--ink)}
-  nav button.on{background:var(--acc2);color:var(--acc2ink)}
-  nav svg{width:20px;height:20px}
-  .brand{display:flex;align-items:center;gap:12px;position:absolute;top:26px;left:26px;right:20px}
-  .brand img{width:44px;height:44px;border-radius:50%;object-fit:cover;flex:none}
-  .brand b{font-size:21px;font-weight:800;letter-spacing:-.02em}
-  .brand::after{content:"";position:absolute;left:0;right:6px;top:62px;height:4px;border-radius:2px;background:linear-gradient(90deg,#D52D00 0 20%,#FF9A56 20% 40%,#e9e9ee 40% 60%,#D362A4 60% 80%,#A30262 80% 100%)}
-  .fab{left:24px;top:100px;bottom:auto;right:auto;width:208px;height:46px;justify-content:center;border-radius:14px;font-size:15px;box-shadow:0 6px 18px color-mix(in srgb,var(--acc) 30%,transparent)}
-  .fab b{font-size:22px}
+  /* barra de cima: logo, abas em pílula e o botão de lançar */
+  #v-app{padding-top:76px}
+  nav{top:0;bottom:auto;left:0;right:0;height:76px;flex-direction:row;justify-content:flex-start;align-items:center;gap:4px;padding:0 max(32px,calc((100% - 1216px)/2));border-top:0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);background:color-mix(in srgb,var(--page) 86%,transparent)}
+  .brand{display:flex;align-items:center;gap:10px;margin-right:auto}
+  .brand img{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:none}
+  .brand b{font-size:19px;font-weight:800;letter-spacing:-.02em}
+  nav button{flex:none;flex-direction:row;gap:8px;padding:9px 16px;border-radius:999px;font-size:14.5px;font-weight:600;color:var(--muted)}
+  nav button:hover{color:var(--ink);background:color-mix(in srgb,var(--card) 70%,transparent)}
+  nav button.on{background:var(--acc);color:#fff;font-weight:700}
+  nav svg{width:18px;height:18px}
+  nav button:last-of-type{margin-right:170px}
+  .fab{top:17px;bottom:auto;right:max(32px,calc((100% - 1216px)/2));height:42px;padding:0 20px 0 6px;border-radius:999px;font-size:14.5px;background:var(--ink);color:var(--bg);box-shadow:none;gap:10px}
+  .fab b{width:30px;height:30px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font-size:20px}
+  .fab:hover{transform:translateY(-1px)}
 
-  /* topo */
-  header{display:flex;align-items:center;gap:20px;background:color-mix(in srgb,var(--page) 90%,transparent);padding:26px max(40px,calc((100% - 1160px)/2)) 18px}
+  /* título da página: mês grande à esquerda, casa e ajustes à direita */
+  header{position:static;display:flex;align-items:flex-end;gap:20px;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;padding:34px max(32px,calc((100% - 1216px)/2)) 22px}
   header::after{display:none}
   .month{order:-1;flex:1;margin:0;gap:8px}
-  .month span{order:-1;flex:none;font-size:30px;letter-spacing:-.02em;margin-right:8px}
-  .month button{background:var(--card);border:1px solid var(--line);width:38px;height:38px}
-  .month button:hover{border-color:var(--acc)}
-  .top{flex:none;gap:14px}
+  .month span{order:-1;flex:none;font-size:40px;line-height:1;letter-spacing:-.035em;margin-right:10px}
+  .month button{background:var(--card);border:0;width:36px;height:36px;box-shadow:var(--shadow)}
+  .month button:hover{color:var(--acc)}
+  .top{flex:none;gap:12px}
   .top h1{font-size:15px;color:var(--muted)}
-  .textbtn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:8px 14px}
-  .textbtn:hover{border-color:var(--acc)}
+  .textbtn{background:var(--card);border-radius:999px;padding:8px 16px;box-shadow:var(--shadow)}
 
-  /* painel em cartões */
-  main{max-width:1240px;margin:0 auto;padding:6px 40px 64px;columns:2;column-gap:24px}
+  /* cartões */
+  main{max-width:1280px;margin:0 auto;padding:0 32px 72px;columns:2;column-gap:22px}
   main>*{break-inside:avoid}
-  main>section,main>.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:20px 22px;margin:0 0 24px;box-shadow:var(--shadow)}
-  main>section>h2{font-size:16px;margin-bottom:10px}
+  main>section,main>.card{background:var(--card);border:0;border-radius:var(--r);padding:22px 24px;margin:0 0 22px;box-shadow:var(--shadow)}
+  main>section>h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700;margin-bottom:12px}
+  main>section>h2 small{text-transform:none;letter-spacing:0;font-size:13.5px}
   main>section .card,main>.card .card{box-shadow:none}
-  main>.today-card,main>.goal,main>.secret,main>.big-check,main>.streaks{margin:0 0 24px}
-  main>.today-card{border-radius:22px;padding:20px 22px}
-  main>.hero,main>.pair,main>.note,main>.link,main>#srch-res,main>div:has(#srch),main>.tabs,main>.bar,main>.quick{column-span:all}
+  main>.today-card,main>.goal,main>.secret,main>.big-check,main>.streaks{margin:0 0 22px}
+  main>.today-card{border-radius:var(--r);padding:22px 24px}
+  main>.bento,main>.pair,main>.note,main>.link,main>#srch-res,main>div:has(#srch),main>.tabs,main>.bar,main>.quick{column-span:all}
   main>.note{margin:4px 0 0}
   main>div:has(#srch){margin:0 0 4px!important}
-  main>#srch-res{margin-bottom:24px}
+  main>#srch-res{margin-bottom:22px}
   main>#srch-res:empty{display:none}
-  main>.bar{margin:-12px 0 24px}
+  main>.bar{margin:-12px 0 22px}
 
-  /* saldo do mês em faixa larga */
-  .hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);column-gap:28px;align-items:center;margin:0 0 24px;padding:26px 30px;border-radius:26px;box-shadow:0 14px 34px rgba(163,2,98,.18)}
+  /* topo do Início em mosaico: saldo grande, medidor, saídas e rosca */
+  .bento{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-flow:dense;gap:22px;margin:0 0 22px}
+  .bento>section{margin:0;background:var(--card);border-radius:var(--r);padding:22px 24px;box-shadow:var(--shadow)}
+  .bento>section>h2{font-size:13px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700;margin:0 0 10px}
+  .bento>.hero{grid-column:span 8;margin:0;padding:30px 34px;border-radius:var(--r);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-content:center;box-shadow:0 16px 40px rgba(163,2,98,.2)}
+  .bento>.gz{grid-column:span 4}
+  .bento>.sp{grid-column:span 4}
+  .bento>.donut{grid-column:span 8}
+  .bento:not(:has(.gz))>.hero{grid-column:span 12}
+  .bento:not(:has(.sp))>.donut{grid-column:span 12}
+  .bento:not(:has(.donut))>.sp{grid-column:span 12}
   .hero .lbl{grid-column:1;font-size:16px}
-  .hero .big{grid-column:1;font-size:56px;margin:2px 0 0}
-  .hero .flow{grid-column:2;grid-row:1/3;gap:14px}
-  .hero .flow div{padding:16px 18px;border-radius:16px}
+  .hero .big{grid-column:1;font-size:64px;letter-spacing:-.04em;margin:2px 0 0}
+  .hero .flow{grid-column:2;grid-row:1/3;gap:12px;align-self:center}
+  .hero .flow div{padding:16px 18px;border-radius:18px}
   .hero .flow b{font-size:24px}
   .hero .after{grid-column:1/-1;margin-top:12px!important}
 
-  /* números do topo em cartões */
-  main>.pair{margin:0 0 24px;gap:24px}
-  main>.pair div{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 22px;box-shadow:var(--shadow)}
-  main>.pair b{font-size:28px;letter-spacing:-.02em}
+  /* números do topo das outras abas */
+  main>.pair{margin:0 0 22px;gap:22px}
+  main>.pair div{background:var(--card);border:0;border-radius:var(--r);padding:20px 24px;box-shadow:var(--shadow)}
+  main>.pair b{font-size:32px;letter-spacing:-.03em}
 
-  .row{border-radius:12px;padding-left:6px;padding-right:6px}
+  /* linha do tempo nos últimos lançamentos */
+  .tl>.row{position:relative;border-bottom:0}
+  .tl>.row::before{content:"";position:absolute;left:25px;top:0;bottom:0;width:2px;background:var(--line);z-index:0}
+  .tl>h2+.row::before,.tl>div+.row::before{top:50%}
+  .tl>.row:last-child::before{bottom:50%}
+  .tl>.row .ic{position:relative;z-index:1;box-shadow:0 0 0 4px var(--card)}
+
+  .row{border-radius:14px;padding-left:6px;padding-right:6px}
   button.row:hover{background:var(--soft)}
-  .card{border-radius:18px}
+  .card{border-radius:20px}
   .chart{max-width:520px;margin-inline:auto}
   .cal button{aspect-ratio:auto;height:54px}
   button.row:focus-visible,nav button:focus-visible{outline-offset:-2px}
+  .tabs{border-radius:999px}
+  .tabs button{border-radius:999px}
 
   /* formulários viram janela no centro */
   .sheet-bg{align-items:center;padding:24px}
-  .sheet{max-width:560px;border-radius:24px;padding:24px 28px 26px;max-height:88vh;box-shadow:0 24px 60px rgba(20,22,30,.25)}
+  .sheet{max-width:560px;border-radius:28px;padding:24px 28px 26px;max-height:88vh;box-shadow:0 24px 60px rgba(40,10,30,.25)}
   .sheet::before{display:none}
-  .toast{left:calc(50% + 128px);bottom:32px}
+  .toast{bottom:32px}
 
   /* entrada e primeira configuração */
-  .auth{margin:8vh auto 40px!important;padding:40px 44px 32px;background:var(--card);border:1px solid var(--line);border-radius:26px;box-shadow:var(--shadow)}
+  .auth{margin:8vh auto 40px!important;padding:40px 44px 32px;background:var(--card);border-radius:28px;box-shadow:var(--shadow)}
   .auth.plain{max-width:520px}
-  .offline{margin-left:0}
 }
 @media (min-width:1500px){
-  main{max-width:1440px;columns:3}
-  header{padding-inline:max(40px,calc((100% - 1360px)/2))}
+  main{columns:3}
+  .bento>.hero{grid-column:span 6}
+  .bento>.gz{grid-column:span 3}
+  .bento>.sp{grid-column:span 3}
+  .bento>.donut{grid-column:span 12}
+  .bento:not(:has(.gz))>.hero{grid-column:span 9}
 }
+/* medidor e saídas (só no computador) */
+.gz svg{display:block;width:170px;height:156px;margin:0 auto}
+.gz-n{font:800 26px Figtree,system-ui,sans-serif;fill:var(--ink);letter-spacing:-.03em}
+.gz-l{font:600 10.5px Figtree,system-ui,sans-serif;fill:var(--muted)}
+.gz-s{margin:-8px 0 0;text-align:center;color:var(--muted);font-size:14px}
+.gz-s b{color:var(--ink)}
+.sp-n{margin:0 0 14px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sp-n b{font-size:30px;font-weight:800;letter-spacing:-.03em}
+.sp-b{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px}
+.sp-b.down{background:var(--okbg);color:var(--in)}
+.sp-b.up{background:var(--latebg);color:var(--out)}
+.sp-bars{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;height:120px;align-items:end}
+.sp-bars div{height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:6px}
+.sp-bars i{display:block;width:100%;max-width:30px;border-radius:9px;background:var(--acc2)}
+.sp-bars .cur i{background:linear-gradient(180deg,#D362A4,#A30262)}
+.sp-bars small{font-size:11.5px;color:var(--muted);font-weight:600}
+.sp-bars .cur small{color:var(--acc);font-weight:800}
+.privacy .gz-n,.privacy .gz-s b,.privacy .sp-n b{filter:blur(9px)}
 /* rosca dos gastos por categoria (só no computador) */
 .desk-only{display:none}
 .dn{display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center}
