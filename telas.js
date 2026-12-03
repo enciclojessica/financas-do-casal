@@ -105,6 +105,21 @@ function weekly(){
     ${top?`<p style="margin:6px 0 0">Onde mais foi dinheiro: ${tcat?esc(tcat.icon)+' '+esc(tcat.name):'sem categoria'}, ${brl(top[1])}.</p>`:''}
     ${saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(saved)}</b> nas caixinhas.</p>`:''}</div>`;
 }
+// rosca dos gastos por categoria: só aparece na versão de computador (.desk-only no app.css)
+function donutHtml(){
+  const sp=[...spentByCat()].map(([id,v])=>({c:catById(id),v})).filter(x=>x.v>0).sort((a,b)=>b.v-a.v);
+  const semCat=S.tx.filter(t=>t.kind==='despesa'&&!t.category_id).reduce((s,t)=>s+ +t.amount,0);
+  const tot=sp.reduce((s,x)=>s+x.v,0)+semCat; if(tot<0.005) return '';
+  const COR=['#A30262','#D52D00','#FF9A56','#D362A4','#7A0249'];
+  const top=sp.slice(0,5), rest=tot-top.reduce((s,x)=>s+x.v,0);
+  const parts=top.map((x,i)=>({n:x.c?`${x.c.icon} ${x.c.name}`:'Sem categoria',v:x.v,col:COR[i]}));
+  if(rest>0.004) parts.push({n:'Outras',v:rest,col:'var(--muted)'});
+  const R=52,C=2*Math.PI*R; let off=0;
+  const arcs=parts.map(p=>{ const len=p.v/tot*C; const a=`<circle r="${R}" cx="70" cy="70" fill="none" stroke="${p.col}" stroke-width="18" stroke-dasharray="${len.toFixed(2)} ${(C-len).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`; off+=len; return a; }).join('');
+  return `<section class="desk-only donut"><h2>Para onde foi o dinheiro <small>${MONTHS[S.m-1]}</small></h2><div class="dn">
+    <svg viewBox="0 0 140 140" role="img" aria-label="Gastos por categoria"><circle r="${R}" cx="70" cy="70" fill="none" stroke="var(--soft)" stroke-width="18"/><g transform="rotate(-90 70 70)">${arcs}</g><text x="70" y="64" text-anchor="middle" class="dn-l">saiu</text><text x="70" y="82" text-anchor="middle" class="dn-v">${brl(tot)}</text></svg>
+    <ul>${parts.map(p=>`<li><i style="background:${p.col}"></i><span>${esc(p.n)}</span><b>${brl(p.v)}</b><small>${Math.round(p.v/tot*100)}%</small></li>`).join('')}</ul></div></section>`;
+}
 function vInicio(){
   const inc={}; S.members.forEach(m=>inc[m.user_id]=0); S.tx.forEach(t=>{ if(t.kind==='receita'&&t.paid_by in inc) inc[t.paid_by]+=+t.amount; });
   const missInc=S.members.filter(m=>!(inc[m.user_id]>0));
@@ -126,7 +141,7 @@ function vInicio(){
   return `<div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
     <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
     ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Disso, ${brl(vl)} está nos vales e só serve para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>
-${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
+${donutHtml()}${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${valesHtml()}${starHtml}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
   ${(()=>{ const fs=faturas().filter(f=>f.total&&!f.paid); return fs.length?`<section><h2>Faturas</h2>${fs.map(fatRow).join('')}</section>`:''; })()}
