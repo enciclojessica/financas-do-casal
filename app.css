@@ -272,6 +272,8 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
   button.row:hover{background:var(--soft)}
   .card{border-radius:18px}
   .chart{max-width:520px;margin-inline:auto}
+  .cal button{aspect-ratio:auto;height:54px}
+  button.row:focus-visible,nav button:focus-visible{outline-offset:-2px}
 
   /* formulários viram janela no centro */
   .sheet-bg{align-items:center;padding:24px}
