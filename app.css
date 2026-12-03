@@ -287,7 +287,7 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
   .tl>.row::before{content:"";position:absolute;left:25px;top:0;bottom:0;width:2px;background:var(--line);z-index:0}
   .tl>h2+.row::before,.tl>div+.row::before{top:50%}
   .tl>.row:last-child::before{bottom:50%}
-  .tl>.row .ic{position:relative;z-index:1;box-shadow:0 0 0 4px var(--card)}
+  .tl>.row .ic{position:relative;z-index:1}
 
   .row{border-radius:14px;padding-left:6px;padding-right:6px}
   button.row:hover{background:var(--soft)}
@@ -308,13 +308,12 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
   .auth{margin:8vh auto 40px!important;padding:40px 44px 32px;background:var(--card);border-radius:28px;box-shadow:var(--shadow)}
   .auth.plain{max-width:520px}
 }
+@media (min-width:1024px) and (max-width:1199px){
+  .brand b{display:none}
+  nav button{padding:9px 12px}
+}
 @media (min-width:1500px){
   main{columns:3}
-  .bento>.hero{grid-column:span 6}
-  .bento>.gz{grid-column:span 3}
-  .bento>.sp{grid-column:span 3}
-  .bento>.donut{grid-column:span 12}
-  .bento:not(:has(.gz))>.hero{grid-column:span 9}
 }
 /* medidor e saídas (só no computador) */
 .gz svg{display:block;width:170px;height:156px;margin:0 auto}
