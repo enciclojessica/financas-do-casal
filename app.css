@@ -352,3 +352,4 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
 .dn li small{color:var(--muted);text-align:right}
 .privacy .dn b,.privacy .dn .dn-v{filter:blur(9px)}
 @media (min-width:1024px){ .desk-only{display:block} }
+.hero .after b.out,.hero .after .out{color:#fff;background:rgba(120,0,40,.45);padding:1px 6px;border-radius:6px}

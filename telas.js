@@ -37,7 +37,13 @@ function txRowMain(t){ const n=S.ccount.get(t.id), r=oddTx(t);
 function split(){
   const ms=S.members; if(ms.length<2) return null;
   const inc={},paid={}; ms.forEach(m=>{inc[m.user_id]=0;paid[m.user_id]=0;}); let casa=0;
-  for(const t of S.tx){ if(!(t.paid_by in inc)) continue; if(t.kind==='receita') inc[t.paid_by]+=+t.amount; else if(t.scope!=='pessoal'){ paid[t.paid_by]+=+t.amount; casa+=+t.amount; } }
+  // compra no cartão de outra pessoa (ex.: da sogra) só conta como paga quando alguém transfere para ela
+  const own=new Set(S.ctr?S.cards.filter(ownerCard).map(c=>c.id):[]);
+  for(const t of S.tx){ if(!(t.paid_by in inc)) continue; const a=+t.amount;
+    if(t.kind==='receita'){ inc[t.paid_by]+=a; continue; }
+    if(t.scope!=='pessoal'){ casa+=a; if(!own.has(t.card_id)) paid[t.paid_by]+=a; }
+    else if(own.has(t.card_id)) paid[t.paid_by]-=a; }
+  for(const x of (S.ctr||[])){ if(x.paid_by in paid) paid[x.paid_by]+=+x.amount; }
   for(const x of S.settles){ if(x.from_user in paid) paid[x.from_user]+=+x.amount; if(x.to_user in paid) paid[x.to_user]-=+x.amount; }
   const totInc=Object.values(inc).reduce((a,b)=>a+b,0);
   const rows=ms.map(m=>{ const share=totInc>0?inc[m.user_id]/totInc:1/ms.length; const due=casa*share; return {m,share,due,paid:paid[m.user_id],bal:paid[m.user_id]-due}; });
@@ -163,6 +169,7 @@ function vInicio(){
     ${sp.rows.map(r=>`<div class="split">${avatar(r.m.user_id,36)}<div class="t"><b>${esc(r.m.display_name)}</b><small>${r.m.user_id===S.user.id?'Sua parte':'Parte dela'}: ${brl(r.due)} (${Math.round(r.share*100)}%). Pagou ${brl(r.paid)}.</small></div></div>`).join('')}
     ${debt&&cred?`<div class="result"><span>${esc(debt.m.display_name)} acerta ${brl(-debt.bal)} com ${esc(cred.m.display_name)}</span><button class="btn sm" data-settle="${debt.m.user_id}|${cred.m.user_id}|${(-debt.bal).toFixed(2)}">Acertado</button></div>`:`<div class="result"><span class="in">Tudo certo: cada uma pagou a sua parte.</span></div>`}</div>`; }
   else if(S.members.length<2) splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Quando a outra pessoa entrar na casa, aqui aparece quanto cabe a cada uma, proporcional ao que cada uma ganha.</small></div>`;
+  { const left=ctrLeft(); if(left>=0.5&&splitHtml&&sp&&sp.casa>0) splitHtml=splitHtml.replace(/<div class="result">[\s\S]*<\/div><\/div>$/,`<div class="result"><span>Ainda faltam <b>${brl(left)}</b> para transferir pelo cartão. A conta entre vocês fecha quando tudo for transferido.</span></div></div>`); }
   if(sp&&sp.casa>0&&sp.totInc>0&&missInc.length){ const m=missInc[0]; splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Falta lançar a entrada de ${esc(m.display_name)} em ${MONTHS[S.m-1]}. A divisão é proporcional ao que cada uma ganhou, então sem isso a conta sai errada. Quando lançar, aparece aqui quanto cabe a cada uma.</small><div class="actions" style="margin-top:10px"><button class="btn sm" data-incfor="${m.user_id}">Lançar entrada de ${esc(m.display_name)}</button></div></div>`; }
   return `<div class="bento"><div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
     <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}

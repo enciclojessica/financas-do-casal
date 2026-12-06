@@ -47,6 +47,8 @@ async function loadMonth(){
   try{ const {data}=await sb.from('transactions').select('*').eq('household_id',hh).order('created_at',{ascending:false}).order('inst_n',{ascending:true,nullsFirst:true}).limit(60);
     const seen=new Set(); S.lastIn=(data||[]).filter(t=>!t.income_id&&!(t.bill_id&&t.card_id)).filter(t=>{ if(!t.group_id) return true; if(seen.has(t.group_id)) return false; seen.add(t.group_id); return true; }).slice(0,8); }catch(e){ S.lastIn=null; }
   try{ const {data}=await sb.from('loan_payments').select('*').eq('household_id',S.hh.id).order('paid_on'); S.loanPays=data||[]; }catch(e){ S.loanPays=[]; }
+  // transferências para a dona do cartão (null se a tabela não existir)
+  try{ const {data,error}=await sb.from('card_transfers').select('*').eq('household_id',hh).eq('month',monthStart()).order('paid_on'); S.ctr=error?null:(data||[]); }catch(e){ S.ctr=null; }
 }
 async function refresh(full){ if(full) await loadAll(); else await loadMonth(); render(); }
 // ao voltar para o app: nada se atualizou há menos de 30 s; só o mês se a carga completa tem menos de 5 min; senão, tudo
