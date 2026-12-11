@@ -161,7 +161,7 @@ function vInicio(){
   const limTot=lim.reduce((s,c)=>s+ +c.monthly_limit,0), limSpent=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
   const alerts=lim.map(c=>({c,p:(spent.get(c.id)||0)/c.monthly_limit})).filter(x=>x.p>=.8).sort((a,b)=>b.p-a.p);
   const depois=saldo-pendTot;
-  const star=S.goals.find(g=>g.kind==='junta'&&/casa/i.test(g.name))||S.goals.find(g=>g.kind==='junta');
+  const star=S.goals.find(g=>g.kind==='junta'&&/casa/i.test(g.name))||S.goals.find(g=>g.kind==='junta'&&!/reserva|emerg/i.test(g.name));
   const starHtml=star?(()=>{ const s=goalSaved(star.id); return `<div class="card" data-go="metas" role="button" tabindex="0"><span class="kind">Caixinha de vocês</span><h3 style="font-size:19px;margin-top:4px">${esc(star.icon)} ${esc(star.name)}</h3><div class="spaced" style="margin-top:6px"><b style="font-size:24px">${brl(s)}</b><span class="muted">de ${brl(star.target)}</span></div>${barHtml(s/star.target,'goal')}<small class="muted">${eta(star)}${goalPlan(star)}</small></div>`; })():'';
   const sp=split(); let splitHtml='';
   if(sp&&sp.casa>0){ const debt=sp.rows.find(r=>r.bal<-0.5), cred=sp.rows.find(r=>r.bal>0.5);
