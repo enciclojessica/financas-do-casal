@@ -27,7 +27,7 @@ const MONTHS=['janeiro','fevereiro','março','abril','maio','junho','julho','ago
 const MON=['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
 const dayCell = s => { const [,m,d]=s.split('-'); return `<span class="d">${+d}<small>${MON[+m-1]}</small></span>`; };
 const parts = a => a.filter(Boolean).map(esc).join(', ');
-const S = { user:null, hh:null, members:[], cats:[], bills:[], goals:[], entries:[], tx:[], billPaid:new Map(), tab:'inicio', y:0, m:0, txFilter:'todos', avatars:{}, hidden:[], settles:[], recent:[], hist:[], loans:[], cards:[], cardPays:[], shop:[], wishes:[],
+const S = { user:null, hh:null, members:[], cats:[], bills:[], goals:[], entries:[], tx:[], billPaid:new Map(), tab:'inicio', y:0, m:0, txFilter:'todos', avatars:{}, hidden:[], settles:[], recent:[], hist:[], loans:[], cards:[], cardPays:[], shop:[], wishes:[], invests:[],
   incomes:[], events:[], evSpent:new Map(), challenges:[], chTx:{}, recv:[], prevSobra:null, ccount:new Map(), checkins:[], lanDays:[], debts:[], shopUrls:{}, cardAhead:[], loanPays:[], ctr:null };
 { const d=new Date(); S.y=d.getFullYear(); S.m=d.getMonth()+1; }
 const monthStart = () => ymd(S.y,S.m,1);

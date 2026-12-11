@@ -13,6 +13,30 @@ function reserveHtml(){ const avg=avgSpend(); const g=S.goals.find(x=>/reserva|e
   if(g){ const s=goalSaved(g.id); return avg?`<div class="card"><h3>🛟 Reserva de emergência</h3><p style="margin:6px 0 0">Cobre <b>${(s/avg).toFixed(1).replace('.',',')} ${s/avg>=1&&s/avg<2?'mês':'meses'}</b> dos gastos de vocês (${brl(avg)} por mês).</p>${barHtml(s/(avg*6),'goal')}<small class="muted">O recomendado é de 3 a 6 meses: ${brl(avg*3)} a ${brl(avg*6)}.</small></div>`:''; }
   if(!avg) return '';
   return `<div class="card"><h3>🛟 Reserva de emergência</h3><p style="margin:6px 0 0">Pelos gastos dos últimos meses (${brl(avg)} por mês), a reserva ideal fica entre <b>${brl(avg*3)}</b> e <b>${brl(avg*6)}</b>.</p><button class="btn sm" style="margin-top:10px" data-x2="reserva">Criar a caixinha da reserva</button></div>`; }
+/* ---------- investimentos (Tesouro Direto e CDB) ---------- */
+const INV={tesouro:'Tesouro Direto',cdb:'CDB'};
+function investHtml(){ const L=S.invests||[]; const tot=L.reduce((a,x)=>a+ +x.amount,0); const by=k=>L.filter(x=>x.kind===k).reduce((a,x)=>a+ +x.amount,0);
+  return `<div class="card"><h3>📈 Investimentos</h3>${L.length?`<div class="amt">${brl(tot)} <small>aplicados</small></div><small class="muted">${Object.keys(INV).filter(k=>by(k)>0).map(k=>`${INV[k]}: <b>${brl(by(k))}</b>`).join(' · ')}</small>
+    ${L.map(x=>`<button class="row" data-invedit="${x.id}"><span class="t"><div>${esc(x.name)}</div><small>${INV[x.kind]||''}${x.rate?`, ${esc(x.rate)}`:''}${x.institution?`, ${esc(x.institution)}`:''}${x.maturity?`, vence em ${fmtDate(x.maturity)}`:''}</small></span><span class="v">${brl(x.amount)}</span></button>`).join('')}`
+    :'<p class="empty">Anote aqui o que vocês aplicaram em Tesouro Direto ou CDB.</p>'}
+    <button class="btn sm" style="margin-top:10px" data-invnew="1">Adicionar investimento</button></div>`; }
+function invForm(x){ const isEdit=!!x; let kind=x?.kind||'tesouro';
+  sheet(`<h3>${isEdit?esc(x.name):'Novo investimento'}</h3>
+    <label>Tipo</label><div class="chips" id="iv-k">${Object.keys(INV).map(k=>`<button class="chip${k===kind?' on':''}" data-k="${k}">${INV[k]}</button>`).join('')}</div>
+    <label for="iv-n">Nome</label><input id="iv-n" placeholder="Ex.: Tesouro Selic 2029 ou CDB 110% CDI" value="${esc(x?.name||'')}">
+    <label for="iv-i">Onde está (opcional)</label><input id="iv-i" placeholder="Ex.: banco ou corretora" value="${esc(x?.institution||'')}">
+    <div class="two"><div><label for="iv-v">Valor aplicado (R$)</label><input id="iv-v" inputmode="decimal" value="${moneyIn(x?.amount)}"></div><div><label for="iv-d">Aplicado em</label><input id="iv-d" type="date" value="${x?.invested_on||todayStr()}"></div></div>
+    <div class="two"><div><label for="iv-m">Vence em (opcional)</label><input id="iv-m" type="date" value="${x?.maturity||''}"></div><div><label for="iv-r">Rentabilidade (opcional)</label><input id="iv-r" placeholder="Ex.: 110% do CDI" value="${esc(x?.rate||'')}"></div></div>
+    <small class="muted">O app soma o que vocês aplicaram, mas não calcula o rendimento. Se mudar o valor, edite aqui.</small>
+    <div class="actions">${isEdit?'<button class="btn del" id="iv-x">Apagar</button>':''}<button class="btn" id="iv-ok">Salvar</button></div>`,
+  (el,close)=>{ const q=s=>el.querySelector(s);
+    q('#iv-k').addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; kind=b.dataset.k; el.querySelectorAll('#iv-k .chip').forEach(c=>c.classList.toggle('on',c===b)); });
+    q('#iv-ok').onclick=async()=>{ const name=q('#iv-n').value.trim(), amount=parseMoney(q('#iv-v').value), invested_on=q('#iv-d').value||todayStr(), maturity=q('#iv-m').value||null;
+      if(!name) return toast('Dê um nome ao investimento'); if(!(amount>0)) return toast('Digite o valor aplicado'); if(maturity&&maturity<invested_on) return toast('O vencimento não pode ser antes da aplicação');
+      const row={kind,name,institution:q('#iv-i').value.trim()||null,amount,invested_on,maturity,rate:q('#iv-r').value.trim()||null};
+      const {error}=isEdit?await sb.from('investments').update(row).eq('id',x.id):await sb.from('investments').insert({...row,household_id:S.hh.id,owner:S.user.id}); if(error) return toast(errText(error)); close(); toast('Salvo'); refresh(true); };
+    if(isEdit) q('#iv-x').onclick=async()=>{ if(!confirm(`Apagar “${x.name}”?`)) return; const {error}=await sb.from('investments').delete().eq('id',x.id); if(error) return toast(errText(error)); close(); refresh(true); };
+  }); }
 /* ---------- vontades ---------- */
 function wishesHtml(){
   const open=S.wishes.filter(w=>!w.decision), gaveUp=S.wishes.filter(w=>w.decision==='desistiu').reduce((a,w)=>a+(+w.price||0),0);

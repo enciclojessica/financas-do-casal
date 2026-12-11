@@ -17,6 +17,7 @@ async function loadAll(){
   const {data:rc}=await sb.from('transactions').select('amount,kind,category_id,occurred_on').eq('household_id',hh).eq('kind','despesa').gte('occurred_on',ymd(d14.getFullYear(),d14.getMonth()+1,d14.getDate())); S.recent=rc||[];
   const [cd,sh,wi]=await Promise.all([sb.from('cards').select('*').eq('household_id',hh).order('created_at'),sb.from('shopping_items').select('*').eq('household_id',hh).order('created_at'),sb.from('wishes').select('*').eq('household_id',hh).order('created_at')]);
   S.cards=cd.data||[]; S.shop=sh.data||[]; S.wishes=wi.data||[];
+  try{ const {data:iv}=await sb.from('investments').select('*').eq('household_id',hh).order('invested_on',{ascending:false}); S.invests=iv||[]; }catch(e){ S.invests=[]; }
   const {data:lo}=await sb.from('loans').select('*').eq('household_id',hh).order('lent_on',{ascending:false}); S.loans=lo||[];
   const {data:hhd}=await sb.from('households').select('*').eq('id',hh).single(); if(hhd) S.hh=hhd;
   await loadMonth();
