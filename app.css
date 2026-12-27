@@ -166,7 +166,7 @@ nav svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;st
 .today-card small{color:var(--acc2ink);opacity:.85;font-size:14px}
 .again{display:flex;gap:8px;overflow-x:auto;padding:2px 0 4px;margin-top:10px;scrollbar-width:none}.again::-webkit-scrollbar{display:none}
 .again button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:7px 12px;font:inherit;font-size:14px;color:var(--ink);white-space:nowrap}
-.cmp{font-size:12.5px;display:block;margin-top:2px}.cmp.up{color:var(--out)}.cmp.down{color:var(--in)}
+#cmpcard p{margin:8px 0}.cmpline{padding:8px 0;border-top:1px solid var(--line)}.cmpline small{display:block}.cmpline>b{text-align:right}#cmpcard .cmpfoot{border-top:1px solid var(--line);padding-top:10px;font-size:14px;margin-bottom:0}.cmp{font-size:12.5px;display:block;margin-top:2px}.cmp.up{color:var(--out)}.cmp.down{color:var(--in)}
 .chat{margin-top:16px}.chat .msgc{padding:8px 12px;border-radius:14px;background:var(--soft);margin:6px 0;max-width:85%}.chat .msgc.me{background:var(--acc2);margin-left:auto}
 .chat .msgc small{display:block;color:var(--muted);font-size:12px}
 .chat .row2{display:flex;gap:8px;margin-top:8px}.chat .emo{display:flex;gap:6px;margin-top:8px}.chat .emo button{border:1px solid var(--line);background:var(--card);border-radius:20px;padding:5px 10px;font-size:17px}

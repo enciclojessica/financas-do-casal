@@ -77,6 +77,37 @@ function cmpHtml(id){ const {m,pm}=prevByCat(); const p=m.get(id)||0; if(!p) ret
   else { const v=Math.round((c-p)/p*100); txt=v===0?`Igual a ${MONTHS[pm-1]}`:`${v>0?'+':''}${v}% em relação a ${MONTHS[pm-1]}`; cls=v>0?'up':v<0?'down':''; }
   return `<small class="cmp ${cls}">${txt}</small>`; }
 
+/* ---------- comparativo "até o mesmo dia" (extrato) ---------- */
+// Mês em aberto (atual ou futuro): conta as compras feitas até hoje, contra as do mês anterior até o mesmo dia do mês passado.
+// Mês encerrado: compara os dois meses inteiros.
+function compareData(){
+  const [py,pm]=addMonths(S.y,S.m,-1), open=curMonthIdx()>=0;
+  const n=new Date(), [cy,cm]=addMonths(n.getFullYear(),n.getMonth()+1,-1);
+  const cutNow=todayStr(), cutPrev=ymd(cy,cm,Math.min(n.getDate(),daysIn(cy,cm)));
+  const sum=(y,m,cut)=>{ const p=ymd(y,m,1).slice(0,7), cats=new Map(); let tot=0, all=0;
+    for(const t of S.hist){ if(t.kind!=='despesa'||!t.occurred_on.startsWith(p)) continue; const a=+t.amount; all+=a;
+      if(cut&&(t.purchased_on||t.occurred_on)>cut) continue; tot+=a; cats.set(t.category_id,(cats.get(t.category_id)||0)+a); }
+    return {tot,all,cats}; };
+  return {open,pm,cutNow,cutPrev,cur:sum(S.y,S.m,open?cutNow:null),prev:sum(py,pm,open?cutPrev:null)};
+}
+function compareHtml(){
+  const {open,pm,cutNow,cutPrev,cur,prev}=compareData();
+  if(!cur.all&&!prev.all) return '';
+  const Cap=s=>s[0].toUpperCase()+s.slice(1), mes=MONTHS[S.m-1], ant=MONTHS[pm-1];
+  const diff=v=>Math.abs(v)<0.005?'<span class="muted">igual</span>':`<b class="${v>0?'out':'in'}">${brl(Math.abs(v))} a ${v>0?'mais':'menos'}</b>`;
+  const ids=[...new Set([...cur.cats.keys(),...prev.cats.keys()])];
+  const rows=ids.map(id=>({c:catById(id),a:cur.cats.get(id)||0,b:prev.cats.get(id)||0})).sort((x,y)=>Math.abs(y.a-y.b)-Math.abs(x.a-x.b));
+  const line=r=>`<div class="spaced cmpline"><span>${esc(r.c?.icon||'📦')} ${esc(r.c?.name||'Sem categoria')}<small class="muted">${brl(r.b)} → ${brl(r.a)}</small></span>${diff(r.a-r.b)}</div>`;
+  let head;
+  if(!prev.tot) head=`<p>Não há gastos lançados em ${ant}${open?' até '+shortDate(cutPrev):''} para comparar.</p>`;
+  else { const d=cur.tot-prev.tot, pc=Math.round(Math.abs(d)/prev.tot*100);
+    head=`<p>${open?`${Cap(ant)}, até ${shortDate(cutPrev)}: <b>${brl(prev.tot)}</b><br>${Cap(mes)}, até ${shortDate(cutNow)}: <b>${brl(cur.tot)}</b><br>`:`${Cap(ant)}: <b>${brl(prev.tot)}</b><br>${Cap(mes)}: <b>${brl(cur.tot)}</b><br>`}
+      ${Math.abs(d)<0.005?'Mesmo valor nos dois.':`${d>0?'Gastaram':'Economizaram'} <b class="${d>0?'out':'in'}">${brl(Math.abs(d))}</b> (${pc}% a ${d>0?'mais':'menos'}).`}</p>`; }
+  const foot=open&&prev.all?`<p class="cmpfoot">${Cap(ant)} ${pm===new Date().getMonth()+1?'está em':'fechou em'} <b>${brl(prev.all)}</b>. ${Cap(mes)} já tem <b>${brl(cur.all)}</b> lançados, contando parcelas e contas que ainda vão vencer.</p>`:'';
+  return `<div class="card" id="cmpcard"><h3>Comparativo de ${mes} com ${ant}</h3>${head}
+    ${prev.tot&&rows.length?rows.slice(0,5).map(line).join('')+(rows.length>5?`<details><summary>Ver as outras ${rows.length-5} categorias</summary>${rows.slice(5).map(line).join('')}</details>`:''):''}${foot}</div>`;
+}
+
 /* ---------- assinaturas ---------- */
 function ignSubs(){ try{ return JSON.parse(localStorage.getItem('ign_subs')||'[]'); }catch{ return []; } }
 function subscriptions(){

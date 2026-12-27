@@ -36,7 +36,7 @@ async function loadMonth(){
     sb.from('transactions').select('*').eq('household_id',hh).gte('occurred_on',monthStart()).lt('occurred_on',nextMonthStart()).order('occurred_on',{ascending:false}).order('created_at',{ascending:false}),
     sb.from('transactions').select('id,bill_id').eq('household_id',hh).eq('bill_month',monthStart()).not('bill_id','is',null),
     sb.from('settlements').select('*').eq('household_id',hh).eq('month',monthStart()),
-    sb.from('transactions').select('amount,kind,occurred_on,category_id,description,bill_id,card_id').eq('household_id',hh).gte('occurred_on',histStart).lt('occurred_on',nextMonthStart()),
+    sb.from('transactions').select('amount,kind,occurred_on,purchased_on,category_id,description,bill_id,card_id').eq('household_id',hh).gte('occurred_on',histStart).lt('occurred_on',nextMonthStart()),
     sb.from('card_payments').select('*').eq('household_id',hh).eq('month',monthStart()),
   ]);
   if(t.error) toast(errText(t.error));
