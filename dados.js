@@ -41,6 +41,7 @@ async function loadMonth(){
     sb.from('card_payments').select('*').eq('household_id',hh).eq('month',monthStart()),
   ]);
   if(t.error) toast(errText(t.error));
+  try{ await loadVales(); }catch(e){ S.vtx=S.vtx||[]; S.vset=S.vset||[]; }
   S.tx=t.data||[]; S.billPaid=new Map((p.data||[]).map(r=>[r.bill_id,r.id])); S.settles=st.data||[]; S.hist=hi.data||[]; S.cardPays=cp.data||[];
   try{ if(S.events.length) await loadEvSpent(); }catch(e){}
   try{ await loadCCount(); }catch(e){}
@@ -52,6 +53,13 @@ async function loadMonth(){
   // transferências para a dona do cartão (null se a tabela não existir)
   try{ const {data,error}=await sb.from('card_transfers').select('*').eq('household_id',hh).eq('month',monthStart()).order('paid_on'); S.ctr=error?null:(data||[]); }catch(e){ S.ctr=null; }
 }
+// vales: o saldo passa de um mês para o outro, então precisa de todos os lançamentos deles e do último saldo acertado à mão
+async function loadVales(){ const hh=S.hh.id;
+  const q=()=>sb.from('transactions').select('amount,kind,wallet,paid_by,occurred_on,created_at').eq('household_id',hh).in('wallet',['va','vr']).order('created_at');
+  let {data}=await q(), all=data||[];
+  while(data&&data.length===1000){ ({data}=await q().range(all.length,all.length+999)); all=all.concat(data||[]); }
+  const s=await sb.from('wallet_balances').select('*').eq('household_id',hh).order('created_at');
+  S.vtx=all; S.vset=s.data||[]; }
 async function refresh(full){ if(full) await loadAll(); else await loadMonth(); render(); }
 // ao voltar para o app: nada se atualizou há menos de 30 s; só o mês se a carga completa tem menos de 5 min; senão, tudo
 let lastLoad=0, lastFullLoad=0;

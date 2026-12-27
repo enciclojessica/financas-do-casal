@@ -354,6 +354,9 @@ header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;ba
 @media (min-width:1024px){ .desk-only{display:block} }
 .hero .after b.out,.hero .after .out{color:#fff;background:rgba(120,0,40,.45);padding:1px 6px;border-radius:6px}
 
+button.split.vale{width:100%;background:none;border-left:0;border-right:0;border-top:0;font:inherit;color:var(--ink);text-align:left}
+.split.vale .seta{color:var(--muted);font-size:20px}
+
 /* ===== acabamento: valores e datas ===== */
 .hero .big,.today-card .n,.pair b{letter-spacing:-.025em}
 .cents{font-size:65%}

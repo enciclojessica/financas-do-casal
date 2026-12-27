@@ -81,22 +81,42 @@ function loansBalance(){ const open=S.loans.filter(l=>loanLeft(l)>0.004); if(S.m
   const [a,b]=S.members.map(m=>m.user_id); let net=0; open.forEach(l=>{ net+=(l.lender===a?1:-1)*loanLeft(l); });
   return {open, debtor: net>0?b:a, creditor: net>0?a:b, value:Math.abs(net)}; }
 
+// saldo = último valor acertado à mão + o que entrou e saiu depois dele (sem acerto, soma tudo desde o começo)
+function valeSaldo(uid,w){
+  const fim=nextMonthStart();
+  const set=(S.vset||[]).filter(x=>x.user_id===uid&&x.wallet===w&&x.set_on<fim).pop();
+  const depois=t=>!set||t.occurred_on>set.set_on||(t.occurred_on===set.set_on&&new Date(t.created_at)>new Date(set.created_at));
+  const left=(S.vtx||[]).filter(t=>t.wallet===w&&t.paid_by===uid&&t.occurred_on<fim&&depois(t)).reduce((a,t)=>a+(t.kind==='receita'?1:-1)* +t.amount,set?+set.amount:0);
+  return {set,left:Math.round(left*100)/100};
+}
 function vales(){
   const out=[];
   for(const m of S.members) for(const w of ['va','vr']){
     const conf=+(m[w+'_monthly']||0);
     const inc=S.tx.filter(t=>t.wallet===w&&t.paid_by===m.user_id&&t.kind==='receita').reduce((a,t)=>a+ +t.amount,0);
     const sp=S.tx.filter(t=>t.wallet===w&&t.paid_by===m.user_id&&t.kind==='despesa').reduce((a,t)=>a+ +t.amount,0);
-    if(conf||inc||sp) out.push({m,w,conf,inc,sp,left:inc-sp});
+    const {set,left}=valeSaldo(m.user_id,w);
+    if(conf||inc||sp||set||left) out.push({m,w,conf,inc,sp,set,left});
   }
   return out;
 }
 function valesHtml(){
   const v=vales(); if(!v.length) return '';
   const missing=v.filter(x=>x.conf>0&&x.inc===0);
-  return `<div class="card"><h3>Vales</h3><small class="muted">Só servem para comida, então ficam separados do dinheiro da conta.</small>
-  ${v.map(x=>`<div class="split">${avatar(x.m.user_id,36)}<div class="t"><b>${WALI[x.w]} ${WAL[x.w]}</b><small>${esc(x.m.display_name)}${x.inc?`: entrou ${brl(x.inc)}, gastou ${brl(x.sp)}`:`: ${x.conf?brl(x.conf)+' por mês, ainda não caiu':'gastou '+brl(x.sp)}${x.conf&&x.sp?'. Já gastou '+brl(x.sp):''}`}</small></div><b class="${x.left<0?'out':''}">${x.inc?brl(x.left):''}</b></div>`).join('')}
+  const linha=x=>parts([esc(x.m.display_name),x.inc?`entrou ${brl(x.inc)}`:(x.conf?`${brl(x.conf)} por mês, ainda não caiu`:''),x.sp?`gastou ${brl(x.sp)}`:'']);
+  return `<div class="card"><h3>Vales</h3><small class="muted">Só servem para comida, então ficam separados do dinheiro da conta. Toque em um para acertar o saldo.</small>
+  ${v.map(x=>`<button class="split vale" data-vale="${x.m.user_id}|${x.w}">${avatar(x.m.user_id,36)}<div class="t"><b>${WALI[x.w]} ${WAL[x.w]}</b><small>${linha(x)}</small></div><b class="${x.left<0?'out':''}">${brl(x.left)}</b><span class="seta" aria-hidden="true">›</span></button>`).join('')}
   ${missing.length?`<div class="result"><span>Os vales já caíram?</span><button class="btn sm" data-vales="1">Lançar vales</button></div>`:''}</div>`;
+}
+function valeForm(uid,w){
+  const atual=valeSaldo(uid,w).left, nome=memberName(uid)||'';
+  sheet(`<h3>${WALI[w]} ${WAL[w]} de ${esc(nome)}</h3><p class="muted" style="margin:0">O app calcula ${brl(atual)}. Se o cartão mostra outro valor, escreva o real.</p>
+    <label for="v-saldo">Saldo real agora (R$)</label><input id="v-saldo" class="amt-in" inputmode="decimal" placeholder="0,00">
+    <div class="actions"><button class="btn" id="v-ok">Salvar saldo</button></div>`,(el,close)=>{
+    el.querySelector('#v-ok').onclick=async()=>{ const txt=el.querySelector('#v-saldo').value.trim(); const n=parseMoney(txt);
+      if(!(n>=0)) return toast('Escreva o saldo, por exemplo 123,45');
+      const {error}=await sb.from('wallet_balances').insert({household_id:S.hh.id,user_id:uid,wallet:w,amount:Math.round(n*100)/100,set_on:todayStr()});
+      if(error) return toast(errText(error)); close(); toast('Saldo atualizado'); refresh(); }; });
 }
 
 function weekly(){
@@ -176,7 +196,7 @@ function vInicio(){
   if(sp&&sp.casa>0&&sp.totInc>0&&missInc.length){ const m=missInc[0]; splitHtml=`<div class="card"><h3>Divisão do mês</h3><small class="muted">Falta lançar a entrada de ${esc(m.display_name)} em ${MONTHS[S.m-1]}. A divisão é proporcional ao que cada uma ganhou, então sem isso a conta sai errada. Quando lançar, aparece aqui quanto cabe a cada uma.</small><div class="actions" style="margin-top:10px"><button class="btn sm" data-incfor="${m.user_id}">Lançar entrada de ${esc(m.display_name)}</button></div></div>`; }
   return `<div class="bento"><div class="hero"><p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
     <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
-    ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Disso, ${brl(vl)} está nos vales e só serve para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
+    ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Nos vales há ${brl(vl)}, que só servem para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
 ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${valesHtml()}${investHtml()}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
@@ -251,6 +271,7 @@ function bindRows(){
   M.querySelectorAll('[data-reveal]').forEach(el=>el.onclick=async()=>{ if(!confirm('Revelar a surpresa? Ela passa a aparecer para a outra pessoa como caixinha sua.')) return; const {error}=await sb.from('goals').update({kind:'individual'}).eq('id',el.dataset.reveal); if(error) return toast(errText(error)); toast('Surpresa revelada'); refresh(true); });
   M.querySelectorAll('[data-month]').forEach(el=>el.onclick=()=>{ const [y,m]=el.dataset.month.split('-').map(Number); S.y=y; S.m=m; refresh(); });
   M.querySelectorAll('[data-loan]').forEach(el=>el.onclick=()=>loanAction(S.loans.find(l=>l.id===el.dataset.loan)));
+  M.querySelectorAll('[data-vale]').forEach(el=>el.onclick=()=>{ const [u,w]=el.dataset.vale.split('|'); valeForm(u,w); });
   M.querySelectorAll('[data-vales]').forEach(el=>el.onclick=async()=>{ const miss=vales().filter(x=>x.conf>0&&x.inc===0);
     const d=(()=>{ const td=todayStr(); return td.startsWith(monthStart().slice(0,7))?td:monthStart(); })();
     if(!confirm('Lançar '+miss.map(x=>WAL[x.w]+' de '+x.m.display_name+' ('+brl(x.conf)+')').join(', ')+'?')) return;
