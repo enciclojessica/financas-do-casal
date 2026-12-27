@@ -49,7 +49,9 @@ function txForm(t,pre){
       if(evs.length){ el.querySelectorAll('#x-ev .chip').forEach(b=>b.classList.toggle('on',b.dataset.e===ev)); q('#x-evw').classList.toggle('hidden',kind==='receita'); }
     };
     q('#k').onclick=e=>{ const b=e.target.closest('button'); if(b){ kind=b.dataset.k; paint(); } };
-    q('#x-cats').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ cat=cat===b.dataset.c?null:b.dataset.c; if(!walTouched) wal='conta'; paint(); } };
+    let catByHand=isEdit||!!cat;
+    if(!isEdit) q('#x-desc').addEventListener('input',()=>{ if(catByHand) return; const s=suggestCat(q('#x-desc').value,kind); if(s!==cat){ cat=s; paint(); } });
+    q('#x-cats').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ catByHand=true; cat=cat===b.dataset.c?null:b.dataset.c; if(!walTouched) wal='conta'; paint(); } };
     q('#x-who').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ who=b.dataset.u; paint(); } };
     q('#x-wal').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ wal=b.dataset.w; walTouched=true; paint(); } };
     if(q('#x-scan')) q('#x-scan').onclick=()=>{ close(); scanNota(); };

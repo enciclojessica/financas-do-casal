@@ -184,7 +184,7 @@ ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()
 
 function vLanc(){
   const f=S.txFilter; const list=S.tx.filter(t=>f==='todos'||t.kind===f); const {rec,des}=totals();
-  return searchHtml()+`<div class="pair"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${compareHtml()}
+  return searchHtml()+`<div class="pair"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${compareHtml()}${catFixHtml()}
   <section><h2>Últimos 6 meses</h2>${chart()}</section>
   <section><div class="tabs" id="txseg">${[['todos','Tudo'],['despesa','Saídas'],['receita','Entradas']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
   ${list.length?list.map(txRowMain).join(''):'<p class="empty">Nenhum lançamento aqui neste mês.</p>'}</section>${(S.cardAhead||[]).length?`<section id="aheadsec"><h2>No cartão, para a próxima fatura</h2><small class="muted" style="display:block;margin:-4px 0 6px">Compras feitas neste mês que só entram no mês da fatura.</small>${aheadRows(S.cardAhead)}</section>`:''}

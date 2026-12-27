@@ -21,6 +21,7 @@ async function loadAll(){
   const {data:lo}=await sb.from('loans').select('*').eq('household_id',hh).order('lent_on',{ascending:false}); S.loans=lo||[];
   const {data:hhd}=await sb.from('households').select('*').eq('id',hh).single(); if(hhd) S.hh=hhd;
   await loadMonth();
+  try{ await loadCatMem(); }catch(e){ S.catMem=[]; }
   await loadCardOpen();
   try{ await loadExtra2(); }catch(e){ console.warn(e); }
   try{ await loadSobra(); }catch(e){} favCache=null;
@@ -79,6 +80,8 @@ async function ensureCardBills(){
 }
 
 /* ---------- carregamentos complementares ---------- */
+async function loadCatMem(){
+  const {data}=await sb.from('transactions').select('id,description,category_id,kind,created_at').eq('household_id',S.hh.id).order('created_at',{ascending:false}).limit(1000); S.catMem=data||[]; }
 async function loadCardOpen(){
   if(!S.cards.length){ S.cardOpen=[]; S.cardPaysAll=[]; return; }
   const n=new Date(); const m0=ymd(n.getFullYear(),n.getMonth()+1,1);

@@ -28,8 +28,30 @@ function recvForm(r){ const isEdit=!!r;
     if(q('#r-del')) q('#r-del').onclick=async()=>{ if(!confirm('Apagar?')) return; await sb.from('receivables').delete().eq('id',r.id); close(); refresh(true); };
   }); }
 
+/* ---------- categoria automática ---------- */
+const descKey=s=>nrm(s).replace(/\(\d+\/\d+\)/g,'').replace(/\s+/g,' ').trim();
+const isOther=id=>!id||/^outr/.test(nrm(catById(id)?.name||'outros'));
+function suggestCat(desc,kind='despesa'){
+  const k=descKey(desc); if(k.length<2) return null;
+  // o lançamento mais recente com a mesma descrição e uma categoria de verdade
+  const past=(S.catMem||[]).find(t=>t.kind===kind&&!isOther(t.category_id)&&catById(t.category_id)&&descKey(t.description)===k);
+  if(past) return past.category_id;
+  const cats=S.cats.filter(c=>c.kind===kind);
+  for(const w of k.split(' ')) for(const [key,words] of Object.entries(SYN)){ if(!words.includes(w)) continue; const c=cats.find(c=>nrm(c.name).includes(key)); if(c) return c.id; }
+  return null;
+}
+function catFixList(){ return (S.catMem||[]).filter(t=>t.kind==='despesa'&&isOther(t.category_id)).map(t=>({t,cat:suggestCat(t.description)})).filter(x=>x.cat); }
+function catFixHtml(){ const n=catFixList().length; if(!n) return '';
+  return `<div class="card"><h3>Organizar "Outros"</h3><small class="muted">${n===1?'1 lançamento tem':n+' lançamentos têm'} uma categoria melhor.</small><div class="actions" style="margin-top:10px"><button class="btn sm" data-catfix="1">Ver sugestões</button></div></div>`; }
+function catFixForm(){ const list=catFixList(); if(!list.length) return;
+  sheet(`<h3>Sugestões de categoria</h3><p class="muted" style="margin:0">Desmarque o que não quiser mudar.</p>${list.map((x,i)=>{ const c=catById(x.cat); return `<label style="display:flex;gap:10px;align-items:center;padding:8px 0"><input type="checkbox" data-i="${i}" checked style="width:auto"><span>${esc(x.t.description)}<small class="muted" style="display:block">${esc(c.icon)} ${esc(c.name)}</small></span></label>`; }).join('')}<div class="actions"><button class="btn" id="cf-ok">Mudar categorias</button></div>`,
+  (el,close)=>{ el.querySelector('#cf-ok').onclick=async()=>{ let n=0;
+    for(const b of el.querySelectorAll('input[data-i]:checked')){ const x=list[+b.dataset.i]; const {error}=await sb.from('transactions').update({category_id:x.cat}).eq('id',x.t.id); if(error) return toast(errText(error)); n++; }
+    close(); toast(n===1?'1 categoria atualizada':n+' categorias atualizadas'); refresh(true); }; }); }
+document.addEventListener('click',e=>{ if(e.target.closest('[data-catfix]')) catFixForm(); });
+
 /* ---------- lançamento rápido por texto ---------- */
-const SYN={alimenta:['ifood','delivery','lanche','almoco','janta','jantar','restaurante','pizza','hamburguer','padaria','cafe','marmita','rappi'],mercado:['supermercado','feira','atacadao','assai','carrefour','compras'],transporte:['uber','99','gasolina','combustivel','onibus','metro','estacionamento','pedagio','posto'],saude:['farmacia','remedio','consulta','exame','dentista','medico'],lazer:['cinema','show','bar','netflix','spotify','passeio','viagem','praia'],'contas da casa':['luz','agua','internet','gas','celular','energia'],moradia:['aluguel','condominio','iptu'],salario:['salario','pagamento','holerite'],pets:['racao','veterinario','petshop'],compras:['shopee','shein','roupa','roupas','amazon','mercadolivre','presente'],educa:['escola','curso','faculdade','livro','livros','material','mensalidade','unisantos']};
+const SYN={assinatura:['assinatura','meli','google','netflix','spotify','prime','icloud','youtube'],alimenta:['ifood','delivery','lanche','almoco','janta','jantar','restaurante','pizza','hamburguer','padaria','cafe','marmita','rappi'],mercado:['supermercado','feira','atacadao','assai','carrefour','compras'],transporte:['uber','99','gasolina','combustivel','onibus','metro','estacionamento','pedagio','posto'],saude:['farmacia','remedio','consulta','exame','dentista','medico'],lazer:['cinema','show','bar','netflix','spotify','passeio','viagem','praia'],'contas da casa':['luz','agua','internet','gas','celular','energia'],moradia:['aluguel','condominio','iptu'],salario:['salario','pagamento','holerite'],pets:['racao','veterinario','petshop'],compras:['shopee','shein','roupa','roupas','amazon','mercadolivre','presente'],educa:['escola','curso','faculdade','livro','livros','material','mensalidade','unisantos']};
 function quickParse(text){
   const toks=nrm(text).split(/\s+/).filter(Boolean); const used=new Set(); const r={};
   toks.forEach((w,i)=>{ if(r.amount==null&&/^(r\$)?\d+([.,]\d{3})*([.,]\d{1,2})?$/.test(w)){ r.amount=parseMoney(w.replace('r$','')); used.add(i); }
@@ -50,6 +72,8 @@ function quickParse(text){
     if(c){ r.cat=c.id; if(nrm(c.name)===w) used.add(i); } });
   const rest=String(text).trim().split(/\s+/).filter((_,i)=>!used.has(i)).join(' ');
   if(rest) r.desc=rest[0].toUpperCase()+rest.slice(1);
+  // a descrição já usada antes vale mais que a palavra conhecida
+  if(r.desc){ const s=suggestCat(r.desc,kind); if(s) r.cat=s; }
   return r;
 }
 function quickApply(sh,r){ const q=x=>sh.querySelector(x); const click=sel=>{ const b=q(sel); if(b&&!b.classList.contains('on')) b.click(); };
