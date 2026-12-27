@@ -160,8 +160,11 @@ async function hourly() {
       const to = base.filter((m) => m.weekly !== false).map((m) => m.user_id);
       if (!to.length) continue;
       const z = ymd(now.getFullYear(), now.getMonth() + 1, now.getDate());
-      const { data: tx } = await sb.from("transactions").select("amount,wallet,purchased_on,occurred_on,bill_id,inst_n").eq("household_id", h.id).eq("kind", "despesa").gte("created_at", new Date(Date.now() - 7 * 864e5).toISOString());
-      const out = (tx || []).filter((t) => !t.bill_id && (!t.inst_n || t.inst_n === 1)).reduce((s, t) => s + +t.amount, 0);
+      const s6 = new Date(now); s6.setDate(s6.getDate() - 6); const d6 = ymd(s6.getFullYear(), s6.getMonth() + 1, s6.getDate());
+      const { data: tx } = await sb.from("transactions").select("amount,wallet,purchased_on,occurred_on,bill_id,inst_n").eq("household_id", h.id).eq("kind", "despesa").or(`occurred_on.gte.${d6},purchased_on.gte.${d6}`);
+      // vale o dia em que o gasto foi feito, não o dia em que foi lançado
+      const feito = (t: any) => t.purchased_on || t.occurred_on;
+      const out = (tx || []).filter((t) => !t.bill_id && (!t.inst_n || t.inst_n === 1) && feito(t) >= d6 && feito(t) <= z).reduce((s, t) => s + +t.amount, 0);
       const { data: bills } = await sb.from("bills").select("*").eq("household_id", h.id).eq("active", true).is("card_id", null);
       const n1 = new Date(now); n1.setDate(n1.getDate() + 1); const n7 = new Date(now); n7.setDate(n7.getDate() + 7);
       let due = 0, dueN = 0;

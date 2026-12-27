@@ -46,7 +46,7 @@
       if (k === 'not') return f[2] === 'is' && f[3] === null ? r[c] != null : true;
       if (k === 'ilike') return r[c] != null && likeRe(v).test(String(r[c]));
       if (k === 'or') return c.split(',').some(part => { const [col, op, ...rest] = part.split('.'); const val = rest.join('.');
-        if (op === 'eq') return String(r[col]) === val; if (op === 'ilike') return r[col] != null && likeRe(val).test(String(r[col])); return false; });
+        if (op === 'gte') return r[col] != null && String(r[col]) >= val; if (op === 'eq') return String(r[col]) === val; if (op === 'ilike') return r[col] != null && likeRe(val).test(String(r[col])); return false; });
       return true; }); }
     run(){
       const T = tbl(this.t);

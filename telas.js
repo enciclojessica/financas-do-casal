@@ -121,8 +121,10 @@ function valeForm(uid,w){
 
 function weekly(){
   const day=n=>{ const d=new Date(); d.setDate(d.getDate()-n); return ymd(d.getFullYear(),d.getMonth()+1,d.getDate()); };
-  const a=day(6), b=day(13);
-  const cur=S.recent.filter(t=>t.occurred_on>=a), prev=S.recent.filter(t=>t.occurred_on>=b&&t.occurred_on<a);
+  const a=day(6), b=day(13), hoje=day(0);
+  // vale o dia em que o gasto foi feito, não o dia do lançamento nem o da fatura
+  const feito=t=>t.purchased_on||t.occurred_on;
+  const cur=S.recent.filter(t=>feito(t)>=a&&feito(t)<=hoje), prev=S.recent.filter(t=>feito(t)>=b&&feito(t)<a);
   const sum=l=>l.reduce((x,t)=>x+ +t.amount,0); const tc=sum(cur), tp=sum(prev);
   if(!tc&&!tp) return '';
   const byCat=new Map(); cur.forEach(t=>byCat.set(t.category_id,(byCat.get(t.category_id)||0)+ +t.amount));
@@ -130,7 +132,7 @@ function weekly(){
   const saved=S.entries.filter(e=>e.occurred_on>=a).reduce((x,e)=>x+ +e.amount,0);
   let comp='';
   if(tp>0){ const p=Math.round((tc-tp)/tp*100); comp=p===0?', o mesmo que na semana anterior':p<0?`, <b class="in">${-p}% a menos</b> que na semana anterior`:p>=100?`, <b class="out">mais que o dobro</b> da semana anterior`:`, <b class="out">${p}% a mais</b> que na semana anterior`; }
-  return `<div class="card"><h3>Resumo da semana</h3><small class="muted">Últimos 7 dias</small>
+  return `<div class="card"><h3>Resumo da semana</h3><small class="muted">Pela data de cada compra, nos últimos 7 dias</small>
     <p style="margin:8px 0 0">Vocês gastaram <b>${brl(tc)}</b>${comp}.</p>
     ${top?`<p style="margin:6px 0 0">Onde mais foi dinheiro: ${tcat?esc(tcat.icon)+' '+esc(tcat.name):'sem categoria'}, ${brl(top[1])}.</p>`:''}
     ${saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(saved)}</b> nas caixinhas.</p>`:''}</div>`;
