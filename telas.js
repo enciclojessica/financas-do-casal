@@ -63,11 +63,14 @@ function chart(){
       <rect x="${x-13}" y="${base-hi}" width="12" height="${Math.max(hi,1.5)}" rx="3" fill="var(--in)" opacity="${cur?1:.55}"/>
       <rect x="${x+1}" y="${base-ho}" width="12" height="${Math.max(ho,1.5)}" rx="3" fill="var(--out)" opacity="${cur?1:.55}"/>
       <text x="${x}" y="${H-6}" text-anchor="middle" class="${cur?'cur':''}">${MON[mo.m-1]}</text></g>`; }).join('');
-  const withOut=months.filter(x=>x.out>0); const avg=withOut.length?withOut.reduce((a,x)=>a+x.out,0)/withOut.length:0;
+  // média só de meses encerrados e usados desde o dia 1 (o mês em que o app começou e o atual ficam de fora)
+  const now=new Date(), ym=(y,m)=>y*12+m, born=S.hh.created_at?new Date(S.hh.created_at):null;
+  const first=born?ym(born.getFullYear(),born.getMonth()+1)+(born.getDate()>1?1:0):0;
+  const withOut=months.filter(x=>x.out>0&&ym(x.y,x.m)<ym(now.getFullYear(),now.getMonth()+1)&&ym(x.y,x.m)>=first); const avg=withOut.length?withOut.reduce((a,x)=>a+x.out,0)/withOut.length:0;
   const sob=months.filter(x=>x.in||x.out).map(x=>x.in-x.out); const best=months.reduce((a,x)=>(x.in-x.out)>(a.in-a.out)?x:a,months[0]);
   return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Entradas e saídas dos últimos 6 meses"><line x1="0" x2="${W}" y1="${base}" y2="${base}" stroke="var(--line)"/>${bars}</svg>
     <div class="legend"><span><i style="background:var(--in)"></i>Entrou</span><span><i style="background:var(--out)"></i>Saiu</span></div>
-    <p class="muted" style="font-size:14px;margin:10px 0 0">Gasto médio: <b style="color:var(--ink)">${brl(avg)}</b> por mês.${sob.length>1&&(best.in-best.out)>0?` O mês que mais sobrou foi ${MONTHS[best.m-1]}, com ${brl(best.in-best.out)}.`:''} Toque num mês para abrir.</p>`;
+    <p class="muted" style="font-size:14px;margin:10px 0 0">${withOut.length?`Gasto médio: <b style="color:var(--ink)">${brl(avg)}</b> por mês, contando só meses encerrados.`:'O gasto médio aparece quando fechar o primeiro mês completo.'}${sob.length>1&&(best.in-best.out)>0?` O mês que mais sobrou foi ${MONTHS[best.m-1]}, com ${brl(best.in-best.out)}.`:''} Toque num mês para abrir.</p>`;
 }
 const loanPaid=l=>S.loanPays.filter(p=>p.loan_id===l.id).reduce((a,p)=>a+ +p.amount,0);
 const loanLeft=l=>l.returned_on?0:Math.max(0,+l.amount-loanPaid(l));
