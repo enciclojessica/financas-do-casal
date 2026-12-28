@@ -110,10 +110,12 @@ async function loadChTx(){ S.chTx={};
   for(const c of S.challenges){ try{ let q=sb.from('transactions').select('occurred_on,purchased_on,amount,description').eq('household_id',S.hh.id).eq('kind','despesa').gte('occurred_on',c.started_on);
     if(c.category_id&&c.keyword) q=q.or(`category_id.eq.${c.category_id},description.ilike.%${c.keyword}%`); else if(c.category_id) q=q.eq('category_id',c.category_id); else if(c.keyword) q=q.ilike('description',`%${c.keyword}%`);
     const {data}=await q; S.chTx[c.id]=data||[]; }catch(e){ S.chTx[c.id]=[]; } } }
+// entrada fixa só vale a partir de starts_on (quando preenchido)
+const incValendo=i=>!i.starts_on||monthStart()>=i.starts_on;
 async function ensureIncomes(){
   const {data}=await sb.from('incomes').select('*').eq('household_id',S.hh.id).order('day'); S.incomes=data||[];
   const ci=curMonthIdx(); if(ci>0) return; const today=new Date().getDate();
-  const due=S.incomes.filter(i=>i.active&&!i.variable&&(ci<0||i.day<=today)); if(!due.length) return;
+  const due=S.incomes.filter(i=>i.active&&incValendo(i)&&!i.variable&&(ci<0||i.day<=today)); if(!due.length) return;
   const {data:have}=await sb.from('transactions').select('income_id').in('income_id',due.map(i=>i.id)).eq('bill_month',monthStart());
   const got=new Set((have||[]).map(r=>r.income_id)); const miss=due.filter(i=>!got.has(i.id)); if(!miss.length) return;
   await sb.from('transactions').upsert(miss.map(i=>({household_id:S.hh.id,kind:'receita',amount:i.amount,description:i.name,category_id:i.category_id,paid_by:i.user_id,wallet:i.wallet,scope:'casa',income_id:i.id,bill_month:monthStart(),occurred_on:ymd(S.y,S.m,Math.min(i.day,daysIn(S.y,S.m)))})),{onConflict:'income_id,bill_month',ignoreDuplicates:true});

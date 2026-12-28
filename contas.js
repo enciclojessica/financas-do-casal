@@ -13,7 +13,7 @@ function calItems(){ const D=daysIn(S.y,S.m), by={}; const add=(d,it)=>{ (by[d]=
   monthBills().filter(b=>!b.card_id).forEach(b=>add(+b.due.slice(8,10),{t:b.paid?'p':'b',name:b.name,v:b.amount,s:b.paid?'paga':'conta a pagar',bill:b.id}));
   faturas().filter(f=>f.total).forEach(f=>add(+f.due.slice(8,10),{t:f.paid?'p':'f',name:'Fatura '+f.c.name,v:f.total,s:f.paid?'paga':'vence a fatura',fat:f.c.id}));
   S.cards.filter(c=>c.active).forEach(c=>add(Math.min(c.closing_day,D),{t:'c',name:'Fecha a fatura '+c.name,s:'compras a partir daqui caem no mês seguinte'}));
-  (S.incomes||[]).filter(i=>i.active).forEach(i=>{ const got=S.tx.some(t=>t.income_id===i.id); add(Math.min(i.day,D),{t:'n',name:i.name,v:i.amount,s:got?'já entrou':i.variable?'valor muda, confirmar quando cair':'entra sozinho'}); });
+  (S.incomes||[]).filter(i=>i.active&&incValendo(i)).forEach(i=>{ const got=S.tx.some(t=>t.income_id===i.id); add(Math.min(i.day,D),{t:'n',name:i.name,v:i.amount,s:got?'já entrou':i.variable?'valor muda, confirmar quando cair':'entra sozinho'}); });
   return by; }
 function calHtml(){ const by=calItems(), D=daysIn(S.y,S.m), first=new Date(S.y,S.m-1,1).getDay(); const t=todayStr();
   let cells='DSTQQSS'.split('').map(x=>`<span class="h">${x}</span>`).join('')+'<span></span>'.repeat(first);

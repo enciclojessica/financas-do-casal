@@ -31,7 +31,7 @@ function incomeForm(i){
 }
 function incomePromptHtml(){
   if(curMonthIdx()!==0) return ''; const today=new Date().getDate();
-  const ask=S.incomes.filter(i=>i.active&&i.variable&&i.day<=today&&!incLaunched(i.id)); if(!ask.length) return '';
+  const ask=S.incomes.filter(i=>i.active&&incValendo(i)&&i.variable&&i.day<=today&&!incLaunched(i.id)); if(!ask.length) return '';
   return `<div class="card"><h3>Caiu?</h3><small class="muted">Entradas que mudam de valor. Confira e confirme.</small>${ask.map(i=>`<div class="split">${avatar(i.user_id,36)}<div class="t"><b>${esc(i.name)}</b><small>todo dia ${i.day}</small></div><input id="ip-${i.id}" inputmode="decimal" value="${moneyIn(i.amount)}" style="width:110px;padding:9px 10px"><button class="btn sm" data-x2="incok:${i.id}">Caiu</button></div>`).join('')}</div>`;
 }
 /* ---------- eventos ---------- */

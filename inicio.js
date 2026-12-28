@@ -34,7 +34,7 @@ function forecast(){
   if(curMonthIdx()!==0) return null; const n=new Date(), d=n.getDate(), D=daysIn(S.y,S.m);
   const {rec,des}=totals();
   const daily=S.tx.filter(t=>t.kind==='despesa'&&!t.bill_id&&!t.card_id&&+t.occurred_on.slice(8,10)<=d).reduce((a,t)=>a+ +t.amount,0)/Math.max(d,1);
-  const incs=S.incomes.filter(i=>i.active&&!incLaunched(i.id)&&(i.variable||i.day>d));
+  const incs=S.incomes.filter(i=>i.active&&incValendo(i)&&!incLaunched(i.id)&&(i.variable||i.day>d));
   const bills=monthBills().filter(b=>!b.paid&&!b.card_id);
   const fats=faturas().filter(f=>!f.paid&&f.total&&f.due.slice(0,10)>todayStr());
   let bal=rec-des, neg=null, back=null, minB=bal;
