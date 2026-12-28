@@ -169,9 +169,14 @@ function retroSheet(){
   const grew=[...a.byCat].map(([k,v])=>[k,v-(b.byCat.get(k)||0)]).sort((x,y)=>y[1]-x[1])[0];
   const fell=[...b.byCat].map(([k,v])=>[k,(a.byCat.get(k)||0)-v]).sort((x,y)=>x[1]-y[1])[0];
   const sob=a.rec-a.des, diff=b.des?Math.round((a.des-b.des)/b.des*100):null;
+  // limites: cumpriram ou passaram, e quanto da sobra dá para guardar
+  const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0).map(c=>({c,d:Math.round((c.monthly_limit-(a.byCat.get(c.id)||0))*100)/100})).sort((x,y)=>x.d-y.d);
+  const ok=lim.filter(x=>x.d>=0).length, guardar=S.prevSobra&&S.prevSobra.m===pm?S.prevSobra.v:0;
   sheet(`<h3>Como foi ${MONTHS[pm-1]}</h3>
     <div class="hero" style="margin-top:8px"><p class="lbl">${sob<0?'Faltou':'Sobrou'}</p><p class="big">${brl(Math.abs(sob))}</p><div class="flow"><div><span>Entrou</span><b class="in">${brl(a.rec)}</b></div><div><span>Saiu</span><b class="out">${brl(a.des)}</b></div></div></div>
     ${diff!==null?`<p style="margin:14px 0 0">Gastaram ${diff===0?'o mesmo que':diff<0?`<b class="in">${-diff}% a menos</b> que`:`<b class="out">${diff}% a mais</b> que`} em ${MONTHS[qm-1]}.</p>`:''}
+    ${lim.length?`<section style="margin-top:18px"><h2>Limites <small>cumpriram ${ok} de ${lim.length}</small></h2>${lim.map(x=>`<div class="spaced" style="padding:6px 0"><span>${x.d>=0?'✅':'❌'} ${esc(x.c.icon)} ${esc(x.c.name)}</span><b class="${x.d>=0?'in':'out'}">${x.d>=0?'ficou '+brl(x.d)+' abaixo':'passou '+brl(-x.d)}</b></div>`).join('')}</section>`:''}
+    ${guardar?`<button class="btn" id="r-guardar" style="width:100%;margin-top:16px">Guardar a sobra (${brl(guardar)})</button>`:''}
     <section style="margin-top:18px"><h2>Onde mais foi dinheiro</h2>${top.map(([k,v])=>`<div class="spaced" style="padding:6px 0"><span>${cn(k)}</span><b>${brl(v)}</b></div>`).join('')}</section>
     ${grew&&grew[1]>1&&b.n?`<p style="margin:14px 0 0">O que mais cresceu: ${cn(grew[0])}, ${brl(grew[1])} a mais.</p>`:''}
     ${fell&&fell[1]<-1?`<p style="margin:6px 0 0">Maior economia: ${cn(fell[0])}, ${brl(-fell[1])} a menos.</p>`:''}
@@ -179,6 +184,7 @@ function retroSheet(){
     ${a.saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(a.saved)}</b> nas caixinhas.</p>`:''}
     <div class="actions"><button class="btn sec" id="r-ok">Fechar</button><button class="btn" id="r-acerto">Ver o acerto de ${MONTHS[pm-1]}</button></div>`,
   (el,close)=>{ el.querySelector('#r-ok').onclick=close;
+    const g=el.querySelector('#r-guardar'); if(g) g.onclick=()=>{ close(); sobraForm(); };
     el.querySelector('#r-acerto').onclick=()=>{ close(); S.y=py; S.m=pm; S.tab='inicio'; refresh().then(()=>[...document.querySelectorAll('#main h3')].find(h=>h.textContent==='Divisão do mês')?.scrollIntoView({block:'center'})); }; });
 }
 /* ---------- lista da casa (planejamento de compras) ---------- */
