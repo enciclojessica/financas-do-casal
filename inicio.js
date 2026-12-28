@@ -177,8 +177,9 @@ function retroSheet(){
     ${fell&&fell[1]<-1?`<p style="margin:6px 0 0">Maior economia: ${cn(fell[0])}, ${brl(-fell[1])} a menos.</p>`:''}
     ${a.big?`<p style="margin:6px 0 0">Maior gasto: ${esc(a.big.description||catById(a.big.category_id)?.name||'sem descrição')}, ${brl(a.big.amount)}.</p>`:''}
     ${a.saved>0?`<p style="margin:6px 0 0">Guardaram <b class="in">${brl(a.saved)}</b> nas caixinhas.</p>`:''}
-    <div class="actions"><button class="btn sec" id="r-ok">Fechar</button></div>`,
-  (el,close)=>{ el.querySelector('#r-ok').onclick=close; });
+    <div class="actions"><button class="btn sec" id="r-ok">Fechar</button><button class="btn" id="r-acerto">Ver o acerto de ${MONTHS[pm-1]}</button></div>`,
+  (el,close)=>{ el.querySelector('#r-ok').onclick=close;
+    el.querySelector('#r-acerto').onclick=()=>{ close(); S.y=py; S.m=pm; S.tab='inicio'; refresh().then(()=>[...document.querySelectorAll('#main h3')].find(h=>h.textContent==='Divisão do mês')?.scrollIntoView({block:'center'})); }; });
 }
 /* ---------- lista da casa (planejamento de compras) ---------- */
 const PRIO={1:'Precisa logo',2:'Pode esperar',3:'Seria bom'};

@@ -38,7 +38,7 @@ function txForm(t,pre){
       el.querySelectorAll('#x-scope .chip').forEach(b=>b.classList.toggle('on',b.dataset.s===scope));
       q('#x-scopew').classList.toggle('hidden',kind==='receita');
       const isFood=FOOD.test(catById(cat)?.name||'');
-      if(isFood&&kind==='despesa'&&!walTouched&&cat){ const me=S.members.find(m=>m.user_id===who)||{}; const nm=catById(cat)?.name||''; wal=VAFOOD.test(nm)?(me.va_monthly?'va':me.vr_monthly?'vr':'conta'):(me.vr_monthly?'vr':me.va_monthly?'va':'conta'); }
+      if(isFood&&kind==='despesa'&&!walTouched&&cat){ const tem=w=>temVale(valeDono(who,w),w); const me={va_monthly:tem('va'),vr_monthly:tem('vr')}; const nm=catById(cat)?.name||''; wal=VAFOOD.test(nm)?(me.va_monthly?'va':me.vr_monthly?'vr':'conta'):(me.vr_monthly?'vr':me.va_monthly?'va':'conta'); }
       const opts=kind==='receita'?['conta','va','vr']:['conta',...((isFood||wal==='va'||wal==='vr')?['va','vr']:[]),...S.cards.filter(c=>c.active||'card:'+c.id===wal).map(c=>'card:'+c.id)];
       if(!opts.includes(wal)) wal='conta';
       q('#x-walw').classList.toggle('hidden',opts.length<2);

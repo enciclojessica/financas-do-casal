@@ -41,7 +41,7 @@ function split(){
   const own=new Set(S.ctr?S.cards.filter(ownerCard).map(c=>c.id):[]);
   for(const t of S.tx){ if(!(t.paid_by in inc)) continue; const a=+t.amount;
     if(t.kind==='receita'){ inc[t.paid_by]+=a; continue; }
-    if(t.scope!=='pessoal'){ casa+=a; if(!own.has(t.card_id)) paid[t.paid_by]+=a; }
+    if(t.scope!=='pessoal'){ casa+=a; if(!own.has(t.card_id)) paid[valeDono(t.paid_by,t.wallet)]+=a; }
     else if(own.has(t.card_id)) paid[t.paid_by]-=a; }
   for(const x of (S.ctr||[])){ if(x.paid_by in paid) paid[x.paid_by]+=+x.amount; }
   for(const x of S.settles){ if(x.from_user in paid) paid[x.from_user]+=+x.amount; if(x.to_user in paid) paid[x.to_user]-=+x.amount; }
@@ -82,19 +82,23 @@ function loansBalance(){ const open=S.loans.filter(l=>loanLeft(l)>0.004); if(S.m
   return {open, debtor: net>0?b:a, creditor: net>0?a:b, value:Math.abs(net)}; }
 
 // saldo = último valor acertado à mão + o que entrou e saiu depois dele (sem acerto, soma tudo desde o começo)
+// quem não tem o próprio vale usa o da outra: o gasto desconta do saldo (e conta na divisão) de quem é a dona
+function temVale(uid,w){ const m=S.members.find(x=>x.user_id===uid); return +(m?.[w+'_monthly']||0)>0||(S.vtx||[]).some(t=>t.wallet===w&&t.paid_by===uid&&t.kind==='receita')||(S.vset||[]).some(x=>x.user_id===uid&&x.wallet===w); }
+function valeDono(uid,w){ if(w!=='va'&&w!=='vr') return uid; if(temVale(uid,w)) return uid; const donas=S.members.filter(m=>temVale(m.user_id,w)); return donas.length===1?donas[0].user_id:uid; }
+const doVale=(t,uid,w)=>t.wallet===w&&(t.kind==='receita'?t.paid_by===uid:valeDono(t.paid_by,w)===uid);
 function valeSaldo(uid,w){
   const fim=nextMonthStart();
   const set=(S.vset||[]).filter(x=>x.user_id===uid&&x.wallet===w&&x.set_on<fim).pop();
   const depois=t=>!set||t.occurred_on>set.set_on||(t.occurred_on===set.set_on&&new Date(t.created_at)>new Date(set.created_at));
-  const left=(S.vtx||[]).filter(t=>t.wallet===w&&t.paid_by===uid&&t.occurred_on<fim&&depois(t)).reduce((a,t)=>a+(t.kind==='receita'?1:-1)* +t.amount,set?+set.amount:0);
+  const left=(S.vtx||[]).filter(t=>doVale(t,uid,w)&&t.occurred_on<fim&&depois(t)).reduce((a,t)=>a+(t.kind==='receita'?1:-1)* +t.amount,set?+set.amount:0);
   return {set,left:Math.round(left*100)/100};
 }
 function vales(){
   const out=[];
   for(const m of S.members) for(const w of ['va','vr']){
     const conf=+(m[w+'_monthly']||0);
-    const inc=S.tx.filter(t=>t.wallet===w&&t.paid_by===m.user_id&&t.kind==='receita').reduce((a,t)=>a+ +t.amount,0);
-    const sp=S.tx.filter(t=>t.wallet===w&&t.paid_by===m.user_id&&t.kind==='despesa').reduce((a,t)=>a+ +t.amount,0);
+    const inc=S.tx.filter(t=>doVale(t,m.user_id,w)&&t.kind==='receita').reduce((a,t)=>a+ +t.amount,0);
+    const sp=S.tx.filter(t=>doVale(t,m.user_id,w)&&t.kind==='despesa').reduce((a,t)=>a+ +t.amount,0);
     const {set,left}=valeSaldo(m.user_id,w);
     if(conf||inc||sp||set||left) out.push({m,w,conf,inc,sp,set,left});
   }
@@ -230,6 +234,23 @@ function vOrc(){
   <section><h2>Entradas</h2>${S.cats.filter(c=>c.kind==='receita').map(c=>`<button class="row cat" data-cat="${c.id}"><span class="ic">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v in">${brl(S.tx.filter(t=>t.category_id===c.id).reduce((s,t)=>s+ +t.amount,0))}</span></span>${cmpHtml(c.id)}</span></button>`).join('')}</section>${subsHtml()}`+incomesHtml()+eventsHtml();
 }
 
+// o que termina e quanto libera por mês (contas parceladas e compras parceladas no cartão)
+function fimParcelas(){
+  const n=new Date(), agora=n.getFullYear()*12+n.getMonth(), l=[];
+  for(const b of S.bills){ if(b.kind!=='parcelada'||!b.active) continue; const [y,m]=b.start_month.split('-').map(Number); const fim=y*12+m-1+b.installments-1; if(fim>=agora) l.push({nome:b.name,v:+b.amount,fim}); }
+  const g=new Map();
+  for(const t of S.cardOpen||[]){ if(t.bill_id||!t.group_id||!(t.inst_total>1)) continue; const [y,m]=t.occurred_on.split('-').map(Number); const fim=y*12+m-1+(t.inst_total-t.inst_n); g.set(t.group_id,{nome:t.description||'Compra no cartão',v:+t.amount,fim}); }
+  return l.concat([...g.values()]).filter(x=>x.fim>=agora).sort((a,b)=>a.fim-b.fim);
+}
+function fimParcelasHtml(){
+  const l=fimParcelas(); if(!l.length) return '';
+  const meses=new Map(); l.forEach(x=>{ if(!meses.has(x.fim)) meses.set(x.fim,[]); meses.get(x.fim).push(x); });
+  const nomeMes=i=>MONTHS[i%12]+' de '+Math.floor(i/12);
+  let soma=0;
+  return `<section id="fimparc"><h2>Parcelas que vão acabar</h2>${[...meses].map(([fim,xs])=>{ const v=xs.reduce((a,x)=>a+x.v,0); soma+=v;
+    return `<div class="split"><div class="t"><b>A partir de ${nomeMes(fim+1)}</b><small>${xs.map(x=>esc(x.nome)).join(', ')}: última em ${nomeMes(fim)}</small></div><b class="in">+ ${brl(soma)}</b></div>`; }).join('')}
+  <p class="note" style="margin-top:8px">Quanto sobra a mais por mês, somando o que já terminou.</p></section>`;
+}
 function vContas(){
   const bills=monthBills(); const tot=bills.reduce((s,b)=>s+ +b.amount,0), paid=bills.filter(b=>b.paid).reduce((s,b)=>s+ +b.amount,0);
   const fix=bills.filter(b=>b.kind==='fixa'), par=bills.filter(b=>b.kind==='parcelada');
@@ -237,7 +258,7 @@ function vContas(){
   return `<div class="pair"><div><span>Já pagas</span><b class="in">${brl(paid)}</b></div><div><span>Falta pagar</span><b>${brl(tot-paid)}</b></div></div>${calHtml()}
   <section><h2>Faturas do cartão</h2>${S.cards.length?faturas().map(fatRow).join(''):'<p class="empty">Cadastre o cartão que vocês usam. As compras caem na fatura certa e as parcelas aparecem mês a mês.</p>'}<button class="btn sec loanbtn" data-newcard="1">Cadastrar cartão</button></section>
   <section><h2>Todo mês</h2>${fix.length?fix.map(billRow).join(''):'<p class="empty">Aluguel, luz, água, internet, celular. Toque em Conta para cadastrar.</p>'}</section>
-  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>${annualHtml(true)}
+  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>${fimParcelasHtml()}${annualHtml(true)}
   ${ended.length?`<section><h2>Fora deste mês</h2>${ended.map(b=>`<button class="row" data-billedit="${b.id}"><span class="ic">${esc(catById(b.category_id)?.icon||'🗓️')}</span><span class="t"><div>${esc(b.name)}</div><small>${b.kind==='parcelada'?`${b.installments}x de ${brl(b.amount)}, a partir de ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:(b.active?`começa em ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:'desativada')}</small></span><span class="v">${brl(b.amount)}</span></button>`).join('')}</section>`:''}
   <p class="note">Toque numa conta para marcar como paga. O pagamento entra no extrato sozinho.</p>`;
 }

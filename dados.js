@@ -93,7 +93,7 @@ async function loadCatMem(){
 async function loadCardOpen(){
   if(!S.cards.length){ S.cardOpen=[]; S.cardPaysAll=[]; return; }
   const n=new Date(); const m0=ymd(n.getFullYear(),n.getMonth()+1,1);
-  const [a,b]=await Promise.all([sb.from('transactions').select('card_id,amount,occurred_on').eq('household_id',S.hh.id).not('card_id','is',null).gte('occurred_on',m0),
+  const [a,b]=await Promise.all([sb.from('transactions').select('card_id,amount,occurred_on,description,group_id,inst_n,inst_total,bill_id').eq('household_id',S.hh.id).not('card_id','is',null).gte('occurred_on',m0),
     sb.from('card_payments').select('card_id,month').eq('household_id',S.hh.id).gte('month',m0)]);
   S.cardOpen=a.data||[]; S.cardPaysAll=b.data||[];
 }
