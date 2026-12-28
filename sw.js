@@ -4,7 +4,7 @@ const APP = 'aduas-app-v1', DADOS = 'aduas-dados';
 const SUPA = 'https://zagvmuqoqqpqzznzchxp.supabase.co';
 // arquivos guardados logo na instalação (sem o ?v= do index.html); conferido por testes/offline.js
 const ARQUIVOS = ['/', '/app.css', '/core.js', '/dados.js', '/telas.js', '/forms.js', '/cartoes.js', '/contas.js', '/orcamento.js', '/metas.js', '/extrato.js',
-  '/inicio.js', '/sistema.js', '/start.js', '/vendor/supabase-js-2.119.2.js', '/manifest.json', '/brasao-192.png', '/brasao-180.jpg', '/badge.png', '/icone2.png'];
+  '/inicio.js', '/economia.js', '/sistema.js', '/start.js', '/vendor/supabase-js-2.119.2.js', '/manifest.json', '/brasao-192.png', '/brasao-180.jpg', '/badge.png', '/icone2.png'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(APP).then(c => c.addAll(ARQUIVOS)).catch(() => {})); });
 self.addEventListener('activate', e => e.waitUntil((async () => {
