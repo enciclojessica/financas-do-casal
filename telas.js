@@ -124,7 +124,9 @@ function weekly(){
   const a=day(6), b=day(13), hoje=day(0);
   // vale o dia em que o gasto foi feito, não o dia do lançamento nem o da fatura
   const feito=t=>t.purchased_on||t.occurred_on;
-  const cur=S.recent.filter(t=>feito(t)>=a&&feito(t)<=hoje), prev=S.recent.filter(t=>feito(t)>=b&&feito(t)<a);
+  // conta fixa no cartão não tem dia de compra: fica fora da semana
+  const l=S.recent.filter(t=>!(t.bill_id&&t.card_id&&!t.purchased_on));
+  const cur=l.filter(t=>feito(t)>=a&&feito(t)<=hoje), prev=l.filter(t=>feito(t)>=b&&feito(t)<a);
   const sum=l=>l.reduce((x,t)=>x+ +t.amount,0); const tc=sum(cur), tp=sum(prev);
   if(!tc&&!tp) return '';
   const byCat=new Map(); cur.forEach(t=>byCat.set(t.category_id,(byCat.get(t.category_id)||0)+ +t.amount));

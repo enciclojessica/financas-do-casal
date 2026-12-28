@@ -21,7 +21,7 @@ function txForm(t,pre){
     ${evs.length?`<div id="x-evw"><label>Faz parte de um evento?</label><div class="chips" id="x-ev">${evs.map(e=>`<button class="chip" data-e="${e.id}">${esc(e.icon||'🎉')} ${esc(e.name)}</button>`).join('')}</div></div>`:''}
     <details ${isEdit?'open':''}><summary>Descrição, data e forma de pagamento</summary>
       <label for="x-desc">Descrição</label><input id="x-desc" placeholder="Ex.: mercado da semana" value="${esc(t?.description||P.description||'')}">
-      <div class="two"><div><label for="x-date">Data</label><input id="x-date" type="date" value="${t?.occurred_on||P.occurred_on||defDate}"></div>
+      <div class="two"><div><label for="x-date">${t?.card_id&&!t.bill_id?'Data da compra':'Data'}</label><input id="x-date" type="date" value="${(t&&!t.bill_id&&t.purchased_on)||t?.occurred_on||P.occurred_on||defDate}"></div>
       <div><label for="x-pay">Forma</label><select id="x-pay"><option value="">Não informar</option>${PAY.map(p=>`<option ${t?.payment_method===p?'selected':''}>${p}</option>`).join('')}</select></div></div>
     </details>
     <div class="actions">${isEdit?'<button class="btn del" id="x-del">Apagar</button>':''}<button class="btn" id="x-save">Salvar</button></div>${isEdit?`<section class="chat" id="x-chat"><h2>Conversa</h2><div id="x-msgs"><p class="empty">Carregando…</p></div>
@@ -69,6 +69,15 @@ function txForm(t,pre){
       if(!isEdit&&cardId){ const c=cardById(cardId); const n=Math.max(1,Math.min(36,parseInt(q('#x-inst').value,10)||1)); const per=Math.floor(amount/n*100)/100; const gid=crypto.randomUUID(); const buy=row.occurred_on;
         const rows=Array.from({length:n},(_,k)=>({...row,amount:k===n-1?Math.round((amount-per*(n-1))*100)/100:per,occurred_on:cardDue(c,buy,k),purchased_on:buy,inst_n:n>1?k+1:null,inst_total:n>1?n:null,group_id:gid,payment_method:'Crédito'}));
         ({error}=await sb.from('transactions').insert(rows)); msgOk=`Cai na fatura de ${MONTHS[+rows[0].occurred_on.slice(5,7)-1]}${n>1?`, ${n}x de ${brl(per)}`:''}`;
+      } else if(isEdit&&!t.bill_id&&(cardId||t.card_id)){ // no cartão, a data digitada é a da compra; a fatura sai dela
+        const data=row.occurred_on;
+        const mudou=data!==(t.purchased_on||t.occurred_on)||cardId!==t.card_id||(cardId&&!t.purchased_on);
+        const datas=n=>cardId?{purchased_on:data,occurred_on:cardDue(cardById(cardId),data,(n||1)-1)}:{purchased_on:null,occurred_on:data};
+        if(!mudou) delete row.occurred_on; else Object.assign(row,datas(t.inst_n));
+        ({error}=await sb.from('transactions').update(row).eq('id',t.id));
+        if(!error&&mudou&&t.group_id&&t.inst_total>1){ // as outras parcelas acompanham a data e o cartão
+          const {data:irmas}=await sb.from('transactions').select('id,inst_n').eq('group_id',t.group_id).neq('id',t.id);
+          for(const p of irmas||[]){ ({error}=await sb.from('transactions').update({...datas(p.inst_n),card_id:cardId,wallet:row.wallet}).eq('id',p.id)); if(error) break; } }
       } else ({error}=isEdit?await sb.from('transactions').update(row).eq('id',t.id):await sb.from('transactions').insert(row));
       if(error) return toast(errText(error)); close(); toast(msgOk); refresh();
     };

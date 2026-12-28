@@ -73,7 +73,7 @@ function prevByCat(){ const [py,pm]=addMonths(S.y,S.m,-1); const p=ymd(py,pm,1).
   S.hist.filter(t=>t.kind==='despesa'&&t.occurred_on.startsWith(p)).forEach(t=>m.set(t.category_id,(m.get(t.category_id)||0)+ +t.amount)); return {m,pm}; }
 function cmpHtml(id){ const {m,pm}=prevByCat(); const p=m.get(id)||0; if(!p) return ''; const c=spentByCat().get(id)||0; const live=isCur(); const n=new Date(); const frac=live?n.getDate()/daysIn(S.y,S.m):1;
   let txt, cls='';
-  if(live){ if(c>p){ txt=`Já passou ${MONTHS[pm-1]} (${brl(p)})`; cls='up'; } else { txt=`Em ${MONTHS[pm-1]} foi ${brl(p)}${frac<.95?`, falta ${brl(p-c)} para igualar`:''}`; } }
+  if(live){ if(c>p){ txt=`Já passou ${MONTHS[pm-1]} (${brl(p)})`; cls='up'; } else { txt=`Em ${MONTHS[pm-1]} foi ${brl(p)}${frac<.95&&p-c>0.005?`, falta ${brl(p-c)} para igualar`:''}`; } }
   else { const v=Math.round((c-p)/p*100); txt=v===0?`Igual a ${MONTHS[pm-1]}`:`${v>0?'+':''}${v}% em relação a ${MONTHS[pm-1]}`; cls=v>0?'up':v<0?'down':''; }
   return `<small class="cmp ${cls}">${txt}</small>`; }
 

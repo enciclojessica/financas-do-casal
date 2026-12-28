@@ -14,7 +14,7 @@ async function loadAll(){
   if(paths.length){ const {data:su}=await sb.storage.from('avatars').createSignedUrls(paths,3600); (su||[]).forEach((x,i)=>{ const mm=S.members.find(y=>y.avatar_path===(x.path||paths[i])); if(mm&&x.signedUrl) S.avatars[mm.user_id]=x.signedUrl; }); }
   const {data:hs}=await sb.rpc('hidden_surprises',{hh}); S.hidden=hs||[];
   const d14=new Date(); d14.setDate(d14.getDate()-13);
-  const de14=ymd(d14.getFullYear(),d14.getMonth()+1,d14.getDate()); const {data:rc}=await sb.from('transactions').select('amount,kind,category_id,occurred_on,purchased_on').eq('household_id',hh).eq('kind','despesa').or(`occurred_on.gte.${de14},purchased_on.gte.${de14}`); S.recent=rc||[];
+  const de14=ymd(d14.getFullYear(),d14.getMonth()+1,d14.getDate()); const {data:rc}=await sb.from('transactions').select('amount,kind,category_id,occurred_on,purchased_on,bill_id,card_id').eq('household_id',hh).eq('kind','despesa').or(`occurred_on.gte.${de14},purchased_on.gte.${de14}`); S.recent=rc||[];
   const [cd,sh,wi]=await Promise.all([sb.from('cards').select('*').eq('household_id',hh).order('created_at'),sb.from('shopping_items').select('*').eq('household_id',hh).order('created_at'),sb.from('wishes').select('*').eq('household_id',hh).order('created_at')]);
   S.cards=cd.data||[]; S.shop=sh.data||[]; S.wishes=wi.data||[];
   try{ const {data:iv}=await sb.from('investments').select('*').eq('household_id',hh).order('invested_on',{ascending:false}); S.invests=iv||[]; }catch(e){ S.invests=[]; }
