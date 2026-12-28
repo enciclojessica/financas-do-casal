@@ -65,6 +65,7 @@ function txForm(t,pre){
       const w=q('#x-walw').classList.contains('hidden')?'conta':wal; const cardId=w.startsWith('card:')?w.slice(5):null; row.wallet=cardId?'conta':w; row.card_id=cardId;
       if(rcChanged) row.receipt_path=rc;
       if(evs.length&&row.kind!=='receita') row.event_id=ev;
+      if(!isEdit){ const b=q('#x-save'); if(b.disabled) return; b.disabled=true; const ok=await repetido(row,amount); b.disabled=false; if(!ok) return; }
       let error, msgOk='Salvo';
       if(!isEdit&&cardId){ const c=cardById(cardId); const n=Math.max(1,Math.min(36,parseInt(q('#x-inst').value,10)||1)); const per=Math.floor(amount/n*100)/100; const gid=crypto.randomUUID(); const buy=row.occurred_on;
         const rows=Array.from({length:n},(_,k)=>({...row,amount:k===n-1?Math.round((amount-per*(n-1))*100)/100:per,occurred_on:cardDue(c,buy,k),purchased_on:buy,inst_n:n>1?k+1:null,inst_total:n>1?n:null,group_id:gid,payment_method:'Crédito'}));

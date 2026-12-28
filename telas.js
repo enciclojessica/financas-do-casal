@@ -107,7 +107,8 @@ function vales(){
 function valesHtml(){
   const v=vales(); if(!v.length) return '';
   const missing=v.filter(x=>x.conf>0&&x.inc===0);
-  const linha=x=>parts([esc(x.m.display_name),x.inc?`entrou ${brl(x.inc)}`:(x.conf?`${brl(x.conf)} por mês, ainda não caiu`:''),x.sp?`gastou ${brl(x.sp)}`:'']);
+  const dias=isCur()?daysIn(S.y,S.m)-new Date().getDate()+1:0;
+  const linha=x=>parts([esc(x.m.display_name),x.w==='vr'&&dias&&x.left>0?`dá ${brl(Math.floor(x.left/dias*100)/100)} por dia até o dia 1`:'',x.inc?`entrou ${brl(x.inc)}`:(x.conf?`${brl(x.conf)} por mês, ainda não caiu`:''),x.sp?`gastou ${brl(x.sp)}`:'']);
   return `<div class="card"><h3>Vales</h3><small class="muted">Só servem para comida, então ficam separados do dinheiro da conta. Toque em um para acertar o saldo.</small>
   ${v.map(x=>`<button class="split vale" data-vale="${x.m.user_id}|${x.w}">${avatar(x.m.user_id,36)}<div class="t"><b>${WALI[x.w]} ${WAL[x.w]}</b><small>${linha(x)}</small></div><b class="${x.left<0?'out':''}">${brl(x.left)}</b><span class="seta" aria-hidden="true">›</span></button>`).join('')}
   ${missing.length?`<div class="result"><span>Os vales já caíram?</span><button class="btn sm" data-vales="1">Lançar vales</button></div>`:''}</div>`;
@@ -206,7 +207,7 @@ function vInicio(){
     <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
     ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Nos vales há ${brl(vl)}, que só servem para comida.</p>`:''; })()}${pendTot?`<p class="after">Ainda faltam ${brl(pendTot)} em contas este mês. Depois delas, ${depois<0?`<b class="out">faltam ${brl(-depois)}</b>`:`<b>sobram ${brl(depois)}</b>`}.</p>`:''}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
 ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
-  ${retroCard()}${econCard()}${valesHtml()}${investHtml()}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
+  ${retroCard()}${buyCard()}${econCard()}${smallCard()}${valesHtml()}${investHtml()}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
   ${pend.length?`<section><h2>A pagar ${pend.length>4?`<button class="link" style="padding:0" data-go="contas">ver todas</button>`:''}</h2>${pend.slice(0,4).map(billRow).join('')}</section>`:''}
   ${(()=>{ const fs=faturas().filter(f=>f.total&&!f.paid); return fs.length?`<section><h2>Faturas</h2>${fs.map(fatRow).join('')}</section>`:''; })()}
   <section><h2>Orçamento ${lim.length?`<small>${brl(limSpent)} de ${brl(limTot)}</small>`:''}</h2>${lim.length?barHtml(limTot?limSpent/limTot:0)+alerts.map(a=>`<div class="spaced" style="padding:6px 0"><span>${esc(a.c.icon)} ${esc(a.c.name)}</span><span class="pill ${a.p>1?'late':'soon'}">${a.p>1?'passou do limite':Math.round(a.p*100)+'% usado'}</span></div>`).join(''):`<p class="empty">Ainda sem limites. Na aba Orçamento, toque numa categoria para definir quanto podem gastar por mês.</p>`}</section>
@@ -258,7 +259,7 @@ function vContas(){
   return `<div class="pair"><div><span>Já pagas</span><b class="in">${brl(paid)}</b></div><div><span>Falta pagar</span><b>${brl(tot-paid)}</b></div></div>${calHtml()}
   <section><h2>Faturas do cartão</h2>${S.cards.length?faturas().map(fatRow).join(''):'<p class="empty">Cadastre o cartão que vocês usam. As compras caem na fatura certa e as parcelas aparecem mês a mês.</p>'}<button class="btn sec loanbtn" data-newcard="1">Cadastrar cartão</button></section>
   <section><h2>Todo mês</h2>${fix.length?fix.map(billRow).join(''):'<p class="empty">Aluguel, luz, água, internet, celular. Toque em Conta para cadastrar.</p>'}</section>
-  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>${fimParcelasHtml()}${annualHtml(true)}
+  <section><h2>Parceladas</h2>${par.length?par.map(billRow).join(''):'<p class="empty">Compras parceladas no cartão e carnês aparecem aqui, uma parcela por mês.</p>'}</section>${fimParcelasHtml()}${subsHtml()}${annualHtml(true)}
   ${ended.length?`<section><h2>Fora deste mês</h2>${ended.map(b=>`<button class="row" data-billedit="${b.id}"><span class="ic">${esc(catById(b.category_id)?.icon||'🗓️')}</span><span class="t"><div>${esc(b.name)}</div><small>${b.kind==='parcelada'?`${b.installments}x de ${brl(b.amount)}, a partir de ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:(b.active?`começa em ${b.start_month.slice(5,7)}/${b.start_month.slice(0,4)}`:'desativada')}</small></span><span class="v">${brl(b.amount)}</span></button>`).join('')}</section>`:''}
   <p class="note">Toque numa conta para marcar como paga. O pagamento entra no extrato sozinho.</p>`;
 }
@@ -304,6 +305,7 @@ function bindRows(){
     if(error) return toast(errText(error)); toast('Vales lançados'); refresh(); });
   M.querySelectorAll('[data-fat]').forEach(el=>el.onclick=()=>fatAction(el.dataset.fat));
   M.querySelectorAll('[data-newcard]').forEach(el=>el.onclick=()=>cardForm());
+  M.querySelectorAll('[data-extra]').forEach(el=>el.onclick=()=>el.dataset.extra==='buy'?buySheet():smallSheet());
   M.querySelectorAll('[data-econ]').forEach(el=>el.onclick=()=>econSheet());
   M.querySelectorAll('[data-shop]').forEach(el=>el.onclick=()=>shopSheet());
   M.querySelectorAll('[data-retro]').forEach(el=>el.onclick=()=>retroSheet());
