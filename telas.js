@@ -19,7 +19,7 @@ function render(){
   M.querySelectorAll('#aheadsec [data-tx],#aheadin [data-tx]').forEach(el=>el.onclick=()=>txForm((S.cardAhead||[]).find(t=>t.id===el.dataset.tx)));
   M.querySelectorAll('.lastin[data-tx]').forEach(el=>el.onclick=()=>txForm((S.lastIn||[]).find(t=>t.id===el.dataset.tx)));
 }
-function totals(){ let rec=0,des=0; for(const t of S.tx){ if(t.kind==='receita') rec+=+t.amount; else des+=+t.amount; } return {rec,des,saldo:rec-des}; }
+function totals(soDinheiro){ let rec=0,des=0; for(const t of S.tx){ if(soDinheiro&&!isMoney(t)) continue; if(t.kind==='receita') rec+=+t.amount; else des+=+t.amount; } return {rec,des,saldo:rec-des}; }
 // No mês atual o limite vale para o que se compra agora: fora do cartão conta neste mês, no cartão conta na fatura do mês que vem
 const limiteNoCartao=()=>isCur()&&(S.cards||[]).some(c=>c.active);
 function limitByCat(){ if(!limiteNoCartao()) return spentByCat();
@@ -197,9 +197,10 @@ function donutHtml(){
 }
 function vInicio(){
   const inc={}; S.members.forEach(m=>inc[m.user_id]=0); S.tx.forEach(t=>{ if(t.kind==='receita'&&t.paid_by in inc) inc[t.paid_by]+=+t.amount; });
+  const trouxe=id=>S.tx.reduce((a,t)=>a+(t.kind==='receita'&&t.paid_by===id&&isMoney(t)?+t.amount:0),0); // no painel, vale não é dinheiro
   const missInc=S.members.filter(m=>!(inc[m.user_id]>0));
   const ahead=S.cardAhead||[], cut=Date.now()-3*864e5, aheadNew=ahead.filter(t=>new Date(t.created_at).getTime()>=cut).slice(0,4);
-  const {rec,des,saldo}=totals(); const pend=monthBills().filter(b=>!b.paid); const pendTot=pend.reduce((s,b)=>s+ +b.amount,0);
+  const {rec,des,saldo}=totals(true); const pend=monthBills().filter(b=>!b.paid); const pendTot=pend.reduce((s,b)=>s+ +b.amount,0);
   const spent=limitByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
   const limTot=lim.reduce((s,c)=>s+ +c.monthly_limit,0), limSpent=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
   const alerts=lim.map(c=>({c,p:(spent.get(c.id)||0)/c.monthly_limit})).filter(x=>x.p>=.8).sort((a,b)=>b.p-a.p);
@@ -227,7 +228,7 @@ function vInicio(){
     previsao=`<p class="lbl">Previsão para ${MONTHS[S.m-1]}: ${fim<0?'vai faltar':'vai sobrar'}</p><p class="big ${fim<0?'out':''}">${brl(Math.abs(fim))}</p>
     <div class="after conta">${ja>0?ln('Dinheiro que já entrou',brl(ja)):''}${vaiEntrar.map(i=>ln(`${esc(i.name)} (ainda vai cair, dia ${i.day})`,'+ '+brl(i.amount))).join('')}${cartao?ln('Cartão de crédito','− '+brl(cartao)):''}${aPagar?ln('Contas fora do cartão ainda não pagas','− '+brl(aPagar)):''}${pago?ln('Já pago fora do cartão','− '+brl(pago)):''}<div class="tot"><span>${fim<0?'Vai faltar':'Vai sobrar'}</span><b class="amt${fim<0?' out':''}">${brl(Math.abs(fim))}</b></div></div>${sem.length?`<p class="after">Não conta o que ${sem.map(m=>esc(m.display_name)).join(' e ')} ainda receber.</p>`:''}${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Nos vales há ${brl(vl)}, que só servem para comida.</p>`:''; })()}`; }
   return `<div class="bento"><div class="hero">${previsao||`<p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
-    <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(inc[m.user_id])}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
+    <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(trouxe(m.user_id))}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
     ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Nos vales há ${brl(vl)}, que só servem para comida.</p>`:''; })()}${pendTot?`<div class="after conta"><div><span>${saldo<0?'Já faltam':'Já sobram'}</span><b class="amt">${brl(Math.abs(saldo))}</b></div><div><span>Contas ainda não pagas</span><b class="amt">${saldo<0?'+':'−'} ${brl(pendTot)}</b></div><div class="tot"><span>${depois<0?'Vai faltar':'Vai sobrar'} depois de pagar tudo</span><b class="amt${depois<0?' out':''}">${brl(Math.abs(depois))}</b></div></div>`:''}`}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
 ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${buyCard()}${econCard()}${smallCard()}${valesHtml()}${investHtml()}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
