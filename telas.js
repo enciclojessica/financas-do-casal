@@ -38,6 +38,12 @@ const barHtml=(p,cls='')=>{ const w=Math.min(100,Math.max(0,p*100)); const c=cls
 function txRow(t){ const c=catById(t.category_id); const r=t.kind==='receita';
   const col=catColor(c);
   return `<button class="row" data-tx="${t.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c?.icon||WALI[t.wallet]||(r?'💰':'📦'))}</span><span class="t"><div>${esc(t.description||c?.name||'Sem descrição')}</div><small>${avatar(t.paid_by,16)} ${parts([shortDate(t.purchased_on||t.occurred_on),c?c.name:'Sem categoria',t.scope==='pessoal'&&t.kind==='despesa'?'só de '+memberName(t.paid_by):'',payLabel(t)])}</small></span><span class="v ${r?'in':'out'}">${r?'+':'−'} ${brl(t.amount)}</span></button>`; }
+// toque em Entrou ou Saiu: todos os lançamentos que formam o valor
+function flowSheet(kind,money){
+  const l=S.tx.filter(t=>t.kind===kind&&(!money||isMoney(t))).sort((a,b)=>b.occurred_on.localeCompare(a.occurred_on));
+  sheet(`<h3>${kind==='receita'?'Entrou':'Saiu'} em ${MONTHS[S.m-1]}</h3><div class="amt" style="font-size:30px;font-weight:800;margin:6px 0">${brl(l.reduce((a,t)=>a+ +t.amount,0))}</div><p class="muted" style="margin:0 0 6px">${l.length} lançamento${l.length===1?'':'s'}${money?', sem os vales':''}. Toque num para editar.</p>${l.length?l.map(txRow).join(''):'<p class="empty">Nenhum lançamento neste mês.</p>'}`,
+  (el,close)=>el.querySelectorAll('[data-tx]').forEach(b=>b.onclick=()=>{ close(); txForm(S.tx.find(t=>t.id===b.dataset.tx)); }));
+}
 function billRow(b){ const c=catById(b.category_id); const tag=b.card_id?['','💳 na fatura do '+(S.cards.find(k=>k.id===b.card_id)?.name||'cartão')]:{ok:['ok','paga'],late:['late','atrasada'],soon:['soon','vence logo'],pend:['','a pagar']}[b.status];
   return `<button class="row" ${b.card_id?'data-billedit':'data-bill'}="${b.id}">${dayCell(b.due)}<span class="t"><div>${esc(b.name)}</div><small><span class="pill ${tag[0]}">${tag[1]}</span> ${parts([b.label,c?.name])}</small></span><span class="v">${brl(b.amount)}</span></button>`; }
 // linha do extrato com as marcas: fora do padrão, comentários e comprovante
@@ -233,7 +239,7 @@ function vInicio(){
     splitHtml='';
     previsao=`<p class="lbl">${MONTHS[S.m-1][0].toUpperCase()+MONTHS[S.m-1].slice(1)}: ${tot<0.005?'':tr>0.004&&!pendTot?'falta transferir':'falta acertar'}</p><p class="big ${tot<0.005?'':'out'}">${tot<0.005?'Tudo acertado':brl(tot)}</p><p class="after">Nem todas as entradas deste mês foram lançadas, por isso aqui não há conta de sobrou ou faltou. Os valores completos começam em ${MONTHS[cm-1]} de ${ca}.</p>`; }
   return `<div class="bento"><div class="hero">${previsao||`<p class="lbl">${saldo<0?'Faltou':'Sobrou'} em ${MONTHS[S.m-1]}</p><p class="big ${saldo<0?'out':''}">${brl(Math.abs(saldo))}</p>
-    <div class="flow"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(trouxe(m.user_id))}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
+    <div class="flow"><div role="button" tabindex="0" data-flow="receita" data-money="1"><span>Entrou ›</span><b class="in">${brl(rec)}</b></div><div role="button" tabindex="0" data-flow="despesa" data-money="1"><span>Saiu ›</span><b class="out">${brl(des)}</b></div></div>${sp&&sp.totInc>0?`<p class="after">${S.members.map(m=>inc[m.user_id]>0?`${esc(m.display_name)} trouxe ${brl(trouxe(m.user_id))}.`:`${esc(m.display_name)} ainda não lançou entrada.`).join(' ')}</p>`:''}
     ${(()=>{ const vl=vales().reduce((a,x)=>a+Math.max(0,x.left),0); return vl>0.004?`<p class="after">Nos vales há ${brl(vl)}, que só servem para comida.</p>`:''; })()}${pendTot?`<div class="after conta"><div><span>${saldo<0?'Já faltam':'Já sobram'}</span><b class="amt">${brl(Math.abs(saldo))}</b></div><div><span>Contas ainda não pagas</span><b class="amt">${saldo<0?'+':'−'} ${brl(pendTot)}</b></div><div class="tot"><span>${depois<0?'Vai faltar':'Vai sobrar'} depois de pagar tudo</span><b class="amt${depois<0?' out':''}">${brl(Math.abs(depois))}</b></div></div>`:''}`}</div>${gaugeHtml()}${sparkHtml()}${donutHtml()}</div>
 ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()}${incomePromptHtml()}${forecastHtml()}${annualHint()}${challengesHtml()}
   ${retroCard()}${buyCard()}${econCard()}${smallCard()}${valesHtml()}${investHtml()}${shopCard()}${splitHtml}${(()=>{ const lb=loansBalance(); if(!lb) return ''; return `<div class="card"><h3>Empréstimos entre vocês</h3>${lb.value>0.004?`<p style="margin:6px 0 4px">${avatar(lb.debtor,22)} <b>${esc(memberName(lb.debtor))}</b> deve <b>${brl(lb.value)}</b> para ${esc(memberName(lb.creditor))}.</p>`:'<p style="margin:6px 0 4px">Os empréstimos em aberto se compensam.</p>'}${lb.open.slice(0,3).map(loanLine).join('')}</div>`; })()}${weekly()}
@@ -245,7 +251,7 @@ ${todayHtml()}${isCur()?momentHtml():''}${oddHtml()}${streakHtml()}${sobraHtml()
 
 function vLanc(){
   const f=S.txFilter; const list=S.tx.filter(t=>f==='todos'||t.kind===f); const {rec,des}=totals();
-  return searchHtml()+`<div class="pair"><div><span>Entrou</span><b class="in">${brl(rec)}</b></div><div><span>Saiu</span><b class="out">${brl(des)}</b></div></div>${compareHtml()}${catFixHtml()}
+  return searchHtml()+`<div class="pair"><div role="button" tabindex="0" data-flow="receita"><span>Entrou, ver tudo ›</span><b class="in">${brl(rec)}</b></div><div role="button" tabindex="0" data-flow="despesa"><span>Saiu, ver tudo ›</span><b class="out">${brl(des)}</b></div></div>${compareHtml()}${catFixHtml()}
   <section><h2>Últimos 6 meses</h2>${chart()}</section>
   <section><div class="tabs" id="txseg">${[['todos','Tudo'],['despesa','Saídas'],['receita','Entradas']].map(([k,l])=>`<button data-f="${k}" class="${f===k?'on':''}">${l}</button>`).join('')}</div>
   ${list.length?list.map(txRowMain).join(''):'<p class="empty">Nenhum lançamento aqui neste mês.</p>'}</section>${(S.cardAhead||[]).length?`<section id="aheadsec"><h2>No cartão, para a próxima fatura</h2><small class="muted" style="display:block;margin:-4px 0 6px">Compras feitas neste mês que só entram no mês da fatura.</small>${aheadRows(S.cardAhead)}</section>`:''}
@@ -315,6 +321,7 @@ function goalsHtml(){
 function bindRows(){
   const M=$('#main');
   M.querySelectorAll('[data-tx]').forEach(el=>el.onclick=()=>txForm(S.tx.find(t=>t.id===el.dataset.tx)));
+  M.querySelectorAll('[data-flow]').forEach(el=>{ el.onclick=()=>flowSheet(el.dataset.flow,!!el.dataset.money); el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); el.onclick(); } }; });
   M.querySelectorAll('[data-bill]').forEach(el=>el.onclick=()=>billAction(el.dataset.bill));
   M.querySelectorAll('[data-billedit]').forEach(el=>el.onclick=()=>billForm(S.bills.find(b=>b.id===el.dataset.billedit)));
   M.querySelectorAll('[data-cat]').forEach(el=>el.onclick=()=>catForm(catById(el.dataset.cat)));

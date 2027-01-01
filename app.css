@@ -408,3 +408,5 @@ button:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){#main.anima,#main.anima *,.sheet,.sheet-bg{animation:none!important}button{transition:none}button:active{transform:none}}
 .conta>div{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:3px 0}.conta b{white-space:nowrap}
 .conta>.tot{border-top:1px solid currentColor;margin-top:6px;padding-top:9px;font-weight:700}
+
+[data-flow]{cursor:pointer}
