@@ -45,7 +45,7 @@ async function loadMonth(){
   S.tx=t.data||[]; S.billPaid=new Map((p.data||[]).map(r=>[r.bill_id,r.id])); S.settles=st.data||[]; S.hist=hi.data||[]; S.cardPays=cp.data||[];
   try{ if(S.events.length) await loadEvSpent(); }catch(e){}
   try{ await loadCCount(); }catch(e){}
-  try{ await loadCardAhead(); }catch(e){ S.cardAhead=[]; }
+  try{ await loadCardAhead(); }catch(e){ S.cardAhead=[]; S.nextCard=[]; }
   // últimos lançados de verdade: pela hora em que foram lançados, de qualquer mês (parcelas da mesma compra contam uma vez só; salários e contas fixas no cartão, que o app cria sozinho, ficam de fora)
   try{ const {data}=await sb.from('transactions').select('*').eq('household_id',hh).order('created_at',{ascending:false}).order('inst_n',{ascending:true,nullsFirst:true}).limit(60);
     const seen=new Set(); S.lastIn=(data||[]).filter(t=>!t.income_id&&!(t.bill_id&&t.card_id)).filter(t=>{ if(!t.group_id) return true; if(seen.has(t.group_id)) return false; seen.add(t.group_id); return true; }).slice(0,8); }catch(e){ S.lastIn=null; }
@@ -136,4 +136,8 @@ async function loadLanDays(){ const d=new Date(); d.setDate(d.getDate()-70);
 async function loadDebts(){ const {data}=await sb.from('debts').select('*').eq('household_id',S.hh.id).eq('active',true).order('created_at'); S.debts=data||[]; }
 async function loadCardAhead(){ const a=monthStart(), [ny,nm]=addMonths(S.y,S.m,1), z=ymd(ny,nm,1);
   const {data}=await sb.from('transactions').select('*').eq('household_id',S.hh.id).not('card_id','is',null).gte('purchased_on',a).lt('purchased_on',z).gte('occurred_on',z).order('purchased_on',{ascending:false}).limit(200);
-  S.cardAhead=(data||[]).filter(t=>!t.inst_n||t.inst_n===1); }
+  S.cardAhead=(data||[]).filter(t=>!t.inst_n||t.inst_n===1);
+  // tudo o que já está na fatura do mês que vem (compras e parcelas), para o limite do orçamento
+  const [fy,fm]=addMonths(S.y,S.m,2);
+  const r=await sb.from('transactions').select('amount,kind,category_id,bill_id,card_id').eq('household_id',S.hh.id).not('card_id','is',null).gte('occurred_on',z).lt('occurred_on',ymd(fy,fm,1)).limit(1000);
+  S.nextCard=r.data||[]; }

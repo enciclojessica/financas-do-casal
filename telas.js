@@ -20,6 +20,17 @@ function render(){
   M.querySelectorAll('.lastin[data-tx]').forEach(el=>el.onclick=()=>txForm((S.lastIn||[]).find(t=>t.id===el.dataset.tx)));
 }
 function totals(){ let rec=0,des=0; for(const t of S.tx){ if(t.kind==='receita') rec+=+t.amount; else des+=+t.amount; } return {rec,des,saldo:rec-des}; }
+// No mês atual o limite vale para o que se compra agora: fora do cartão conta neste mês, no cartão conta na fatura do mês que vem
+const limiteNoCartao=()=>isCur()&&(S.cards||[]).some(c=>c.active);
+function limitByCat(){ if(!limiteNoCartao()) return spentByCat();
+  const m=new Map(), add=(id,v)=>{ if(id) m.set(id,(m.get(id)||0)+ +v); };
+  S.tx.forEach(t=>{ if(t.kind==='despesa'&&!t.card_id) add(t.category_id,t.amount); });
+  const prox=(S.nextCard||[]).filter(t=>t.kind==='despesa'); prox.forEach(t=>add(t.category_id,t.amount));
+  // assinaturas e parcelas fixas do cartão que o app só lança quando o mês chegar
+  const [ny,nm]=addMonths(S.y,S.m,1);
+  (S.bills||[]).filter(b=>b.active&&b.card_id&&b.kind!=='anual'&&!prox.some(t=>t.bill_id===b.id)).forEach(b=>{ const [sy,sm]=b.start_month.split('-').map(Number); const i=(ny-sy)*12+(nm-sm);
+    if(i>=0&&(b.kind!=='parcelada'||i<b.installments)) add(b.category_id,b.amount); });
+  return m; }
 function spentByCat(){ const m=new Map(); for(const t of S.tx) if(t.kind==='despesa'&&t.category_id) m.set(t.category_id,(m.get(t.category_id)||0)+ +t.amount); return m; }
 function goalSaved(gid){ return S.entries.filter(e=>e.goal_id===gid).reduce((s,e)=>s+ +e.amount,0); }
 const barHtml=(p,cls='')=>{ const w=Math.min(100,Math.max(0,p*100)); const c=cls||(p>1?'over':p>=.8?'warn':''); return `<div class="bar"><i class="${c}" style="width:${w}%"></i></div>`; };
@@ -147,9 +158,9 @@ function weekly(){
 // rosca dos gastos por categoria: só aparece na versão de computador (.desk-only no app.css)
 // medidor do orçamento (só no computador): quanto do limite do mês já foi usado
 function gaugeHtml(){
-  const spent=spentByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
+  const spent=limitByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
   let p,lbl,sub;
-  if(lim.length){ const t=lim.reduce((s,c)=>s+ +c.monthly_limit,0), u=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0); p=t?u/t:0; lbl='do orçamento'; sub=`<b>${brl(u)}</b> de ${brl(t)}`; }
+  if(lim.length){ const t=lim.reduce((s,c)=>s+ +c.monthly_limit,0), u=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0); p=t?u/t:0; lbl=limiteNoCartao()?'do limite de agora':'do orçamento'; sub=`<b>${brl(u)}</b> de ${brl(t)}`; }
   else { const bs=monthBills(); if(!bs.length) return ''; const pg=bs.filter(b=>b.paid).length; p=pg/bs.length; lbl='das contas pagas'; sub=`<b>${pg}</b> de ${bs.length} contas`; }
   const R=54,C=2*Math.PI*R,A=C*.75,v=Math.min(1,p)*A;
   return `<section class="desk-only gz"><h2>${lim.length?'Orçamento do mês':'Contas do mês'}</h2>
@@ -189,7 +200,7 @@ function vInicio(){
   const missInc=S.members.filter(m=>!(inc[m.user_id]>0));
   const ahead=S.cardAhead||[], cut=Date.now()-3*864e5, aheadNew=ahead.filter(t=>new Date(t.created_at).getTime()>=cut).slice(0,4);
   const {rec,des,saldo}=totals(); const pend=monthBills().filter(b=>!b.paid); const pendTot=pend.reduce((s,b)=>s+ +b.amount,0);
-  const spent=spentByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
+  const spent=limitByCat(); const lim=S.cats.filter(c=>c.kind==='despesa'&&c.monthly_limit>0);
   const limTot=lim.reduce((s,c)=>s+ +c.monthly_limit,0), limSpent=lim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
   const alerts=lim.map(c=>({c,p:(spent.get(c.id)||0)/c.monthly_limit})).filter(x=>x.p>=.8).sort((a,b)=>b.p-a.p);
   const depois=saldo-pendTot;
@@ -236,12 +247,13 @@ function vLanc(){
 }
 
 function vOrc(){
-  const spent=spentByCat(); const exp=S.cats.filter(c=>c.kind==='despesa');
+  const spent=limitByCat(), ciclo=limiteNoCartao(), prox=MONTHS[addMonths(S.y,S.m,1)[1]-1];
+  const fatura=new Map(); if(ciclo) S.tx.forEach(t=>{ if(t.kind==='despesa'&&t.card_id) fatura.set(t.category_id,(fatura.get(t.category_id)||0)+ +t.amount); }); const exp=S.cats.filter(c=>c.kind==='despesa');
   const withLim=exp.filter(c=>c.monthly_limit>0), noLim=exp.filter(c=>!(c.monthly_limit>0));
   const limTot=withLim.reduce((s,c)=>s+ +c.monthly_limit,0), sp=withLim.reduce((s,c)=>s+(spent.get(c.id)||0),0);
   const semCat=S.tx.filter(t=>t.kind==='despesa'&&!t.category_id).reduce((s,t)=>s+ +t.amount,0);
-  const line=c=>{ const s=spent.get(c.id)||0, l=+c.monthly_limit||0, col=catColor(c); return `<button class="row cat" data-cat="${c.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v">${brl(s)}${l?` <small class="muted">de ${brl(l)}</small>`:''}</span></span>${l?barHtml(s/l)+(s>l?`<small class="out">Passou ${brl(s-l)} do limite</small>`:`<small>Ainda dá para gastar ${brl(l-s)}</small>`):'<small>Sem limite. Toque para definir.</small>'}${cmpHtml(c.id)}</span></button>`; };
-  return `<div class="pair"><div><span>Gasto nas categorias com limite</span><b>${brl(sp)} <small class="muted" style="font-size:16px">de ${brl(limTot)}</small></b></div></div>${limTot?barHtml(sp/limTot):''}
+  const line=c=>{ const s=spent.get(c.id)||0, l=+c.monthly_limit||0, col=catColor(c); return `<button class="row cat" data-cat="${c.id}"><span class="ic tint" style="--c:${col[1]}">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v">${brl(s)}${l?` <small class="muted">de ${brl(l)}</small>`:''}</span></span>${l?barHtml(s/l)+(s>l?`<small class="out">Passou ${brl(s-l)} do limite</small>`:`<small>Ainda dá para gastar ${brl(l-s)}</small>`):'<small>Sem limite. Toque para definir.</small>'}${ciclo?(fatura.get(c.id)?`<small class="cmp">Na fatura de ${MONTHS[S.m-1]}, a pagar agora: ${brl(fatura.get(c.id))}</small>`:''):cmpHtml(c.id)}</span></button>`; };
+  return `${ciclo?`<p class="muted">O limite conta o que vocês compram agora: no cartão, entra na fatura de ${prox}; fora do cartão, em ${MONTHS[S.m-1]}.</p>`:''}<div class="pair"><div><span>${ciclo?'Já usado do limite':'Gasto nas categorias com limite'}</span><b>${brl(sp)} <small class="muted" style="font-size:16px">de ${brl(limTot)}</small></b></div></div>${limTot?barHtml(sp/limTot):''}
   <section><h2>Com limite</h2>${withLim.length?withLim.map(line).join(''):'<p class="empty">Toque numa categoria abaixo para definir quanto podem gastar por mês.</p>'}</section>
   ${econCard()}${suggestHtml()}<section><h2>Sem limite</h2>${noLim.map(line).join('')}${semCat?`<div class="row cat"><span class="ic">📦</span><span class="t"><span class="spaced"><span>Sem categoria</span><span class="v">${brl(semCat)}</span></span></span></div>`:''}</section>
   <section><h2>Entradas</h2>${S.cats.filter(c=>c.kind==='receita').map(c=>`<button class="row cat" data-cat="${c.id}"><span class="ic">${esc(c.icon)}</span><span class="t"><span class="spaced"><span>${esc(c.name)}</span><span class="v in">${brl(S.tx.filter(t=>t.category_id===c.id).reduce((s,t)=>s+ +t.amount,0))}</span></span>${cmpHtml(c.id)}</span></button>`).join('')}</section>${subsHtml()}`+incomesHtml()+eventsHtml();
