@@ -19,6 +19,7 @@ function txForm(t,pre){
     <div id="x-instw" class="hidden"><label for="x-inst">Em quantas vezes no cartão</label><input id="x-inst" type="number" min="1" max="36" value="1" inputmode="numeric"><small class="muted">Digite o valor total da compra. O app divide e põe cada parcela na fatura certa.</small></div>
     <div id="x-scopew"><label>Entra na divisão da casa?</label><div class="chips" id="x-scope"><button class="chip" data-s="casa">Sim, é da casa</button><button class="chip" data-s="pessoal">Não, é pessoal</button></div></div>
     ${evs.length?`<div id="x-evw"><label>Faz parte de um evento?</label><div class="chips" id="x-ev">${evs.map(e=>`<button class="chip" data-e="${e.id}">${esc(e.icon||'🎉')} ${esc(e.name)}</button>`).join('')}</div></div>`:''}
+    ${S.cards.some(c=>c.active&&ownerCard(c))?`<label id="x-viaw" class="hidden" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="x-via" style="width:auto;margin:0" ${t?.via_card_id?'checked':''}> Vai junto na transferência para a dona do cartão (luz, água)</label>`:''}
     <details ${isEdit?'open':''}><summary>Descrição, data e forma de pagamento</summary>
       <label for="x-desc">Descrição</label><input id="x-desc" placeholder="Ex.: mercado da semana" value="${esc(t?.description||P.description||'')}">
       <div class="two"><div><label for="x-date">${t?.card_id&&!t.bill_id?'Data da compra':'Data'}</label><input id="x-date" type="date" value="${(t&&!t.bill_id&&t.purchased_on)||t?.occurred_on||P.occurred_on||defDate}"></div>
@@ -44,10 +45,13 @@ function txForm(t,pre){
       q('#x-walw').classList.toggle('hidden',opts.length<2);
       q('#x-wal').innerHTML=opts.map(k=>`<button class="chip ${k===wal?'on':''}" data-w="${k}">${k.startsWith('card:')?'💳 '+esc(cardById(k.slice(5))?.name||'Cartão'):(WALI[k]?WALI[k]+' ':'')+WAL[k]}</button>`).join('');
       q('#x-instw').classList.toggle('hidden',isEdit||!wal.startsWith('card:'));
+      if(q('#x-viaw')){ const fora=kind==='despesa'&&wal==='conta'; q('#x-viaw').classList.toggle('hidden',!fora); q('#x-viaw').style.display=fora?'flex':'none'; }
       q('#x-wallbl').textContent=kind==='receita'?'Caiu em':'Pagou com';
       q('#x-wholbl').textContent=kind==='receita'?'Quem recebeu':'Quem pagou';
       if(evs.length){ el.querySelectorAll('#x-ev .chip').forEach(b=>b.classList.toggle('on',b.dataset.e===ev)); q('#x-evw').classList.toggle('hidden',kind==='receita'); }
     };
+    let viaNaMao=isEdit; const viaSugere=()=>{ const v=q('#x-via'); if(v&&!viaNaMao) v.checked=/(^|\s)(luz|água|agua|iptu|imposto)(\s|$)/i.test(q('#x-desc').value); };
+    if(q('#x-via')){ q('#x-via').onchange=()=>{ viaNaMao=true; }; q('#x-desc').addEventListener('input',viaSugere); viaSugere(); }
     q('#k').onclick=e=>{ const b=e.target.closest('button'); if(b){ kind=b.dataset.k; paint(); } };
     let catByHand=isEdit||!!cat;
     if(!isEdit) q('#x-desc').addEventListener('input',()=>{ if(catByHand) return; const s=suggestCat(q('#x-desc').value,kind); if(s!==cat){ cat=s; paint(); } });
@@ -63,6 +67,7 @@ function txForm(t,pre){
       const amount=parseMoney(q('#x-amt').value); if(!(amount>0)) return toast('Digite um valor maior que zero');
       const row={household_id:S.hh.id,kind,amount,description:q('#x-desc').value.trim(),occurred_on:q('#x-date').value||todayStr(),payment_method:q('#x-pay').value||null,category_id:cat,paid_by:who,scope:kind==='receita'?'casa':scope};
       const w=q('#x-walw').classList.contains('hidden')?'conta':wal; const cardId=w.startsWith('card:')?w.slice(5):null; row.wallet=cardId?'conta':w; row.card_id=cardId;
+      if(q('#x-via')) row.via_card_id=q('#x-via').checked&&kind==='despesa'&&w==='conta'?S.cards.find(c=>c.active&&ownerCard(c)).id:null;
       if(rcChanged) row.receipt_path=rc;
       if(evs.length&&row.kind!=='receita') row.event_id=ev;
       if(!isEdit){ const b=q('#x-save'); if(b.disabled) return; b.disabled=true; const ok=await repetido(row,amount); b.disabled=false; if(!ok) return; }

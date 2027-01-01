@@ -14,16 +14,19 @@ function payLabel(t){
 function faturas(){
   return S.cards.map(c=>{ const tx=S.tx.filter(t=>t.card_id===c.id); const total=tx.reduce((a,t)=>a+ +t.amount,0);
     const due=ymd(S.y,S.m,Math.min(c.due_day,daysIn(S.y,S.m))); const paid=S.cardPays.find(p=>p.card_id===c.id);
-    return {c,tx,total,due,paid}; }).filter(f=>f.total>0||f.c.active);
+    const casa=S.tx.filter(t=>t.via_card_id===c.id&&!t.card_id&&t.kind==='despesa'); // vai junto no envio (luz, água)
+    const envio=Math.round((total+casa.reduce((a,t)=>a+ +t.amount,0))*100)/100;
+    return {c,tx,total,casa,envio,due,paid}; }).filter(f=>f.total>0||f.c.active);
 }
 // cartão de outra pessoa (tem dona ou Pix): vocês transferem para ela, às vezes em partes
 const ownerCard=c=>!!(c&&(c.holder||c.pix_key));
 const ctrSum=(cid,uid)=>(S.ctr||[]).filter(t=>t.card_id===cid&&(!uid||t.paid_by===uid)).reduce((a,t)=>a+ +t.amount,0);
-const ctrLeft=()=>S.ctr?faturas().filter(f=>ownerCard(f.c)).reduce((a,f)=>a+Math.max(0,f.total-ctrSum(f.c.id)),0):0;
-function ctrHtml(f){ if(!S.ctr||!ownerCard(f.c)||!f.total) return '';
-  const list=S.ctr.filter(t=>t.card_id===f.c.id), sent=ctrSum(f.c.id), left=Math.max(0,f.total-sent), who=f.c.holder?esc(f.c.holder):'a dona do cartão';
+const ctrLeft=()=>S.ctr?faturas().filter(f=>ownerCard(f.c)).reduce((a,f)=>a+Math.max(0,f.envio-ctrSum(f.c.id)),0):0;
+function ctrHtml(f){ if(!S.ctr||!ownerCard(f.c)||!f.envio) return '';
+  const list=S.ctr.filter(t=>t.card_id===f.c.id), sent=ctrSum(f.c.id), left=Math.max(0,f.envio-sent), who=f.c.holder?esc(f.c.holder):'a dona do cartão';
   return `<div class="card" id="f-tr" style="padding:14px"><b>Transferências para ${who}</b>
-    <p style="margin:6px 0">${left>0.004?`Transferido ${brl(sent)} de ${brl(f.total)}. Faltam <b>${brl(left)}</b>.`:`Tudo transferido: ${brl(sent)}.`}</p>
+    <p style="margin:6px 0">${left>0.004?`Transferido ${brl(sent)} de ${brl(f.envio)}. Faltam <b>${brl(left)}</b>.`:`Tudo transferido: ${brl(sent)}.`}</p>
+    ${f.casa.length?`<div style="margin:0 0 8px">${[['Cartão',f.total],...f.casa.map(t=>[t.description||'Conta da casa',+t.amount])].map(([n,v])=>`<div class="spaced" style="padding:3px 0"><span>${esc(n)}</span><b class="amt">${brl(v)}</b></div>`).join('')}</div>`:''}
     <small class="muted">${S.members.map(m=>`${esc(m.display_name)}: <b>${brl(ctrSum(f.c.id,m.user_id))}</b>`).join('<br>')}</small>
     ${list.length?`<div style="margin-top:8px">${list.map(t=>`<div class="spaced" style="padding:7px 0;border-bottom:1px solid var(--line)"><span>${fmtDate(t.paid_on)}, ${esc(memberName(t.paid_by))}</span><span><b>${brl(t.amount)}</b> <button class="textbtn" data-trdel="${t.id}" aria-label="Apagar transferência">✕</button></span></div>`).join('')}</div>`:''}
     ${left>0.004?`<div class="two" style="margin-top:10px"><div><label for="tr-amt">Valor (R$)</label><input id="tr-amt" inputmode="decimal" value="${moneyIn(left)}"></div><div><label for="tr-date">Em</label><input id="tr-date" type="date" value="${todayStr()}"></div></div>
@@ -43,7 +46,7 @@ function capInfo(c,total){ const cap=+c.monthly_cap||0, lim=+c.credit_limit||0; 
   return out; }
 function fatRow(f){ const t=todayStr(); const cap=+f.c.monthly_cap||0, p=cap?f.total/cap:0;
   const st=f.paid?['ok','paga']:!f.total?['','sem compras']:f.due<t?['late','atrasada']:cap&&p>1?['late','passou do teto']:cap&&p>=.8?['soon',Math.round(p*100)+'% do teto']:((new Date(f.due)-new Date(t))/864e5<=5?['soon','vence logo']:['','a pagar']);
-  return `<button class="row" data-fat="${f.c.id}">${dayCell(f.due)}<span class="t"><div>💳 ${esc(f.c.name)}</div><small><span class="pill ${st[0]}">${st[1]}</span> ${f.tx.length} compra${f.tx.length===1?'':'s'}${f.c.holder?`, pagar à ${esc(f.c.holder)}`:''}${S.ctr&&ownerCard(f.c)&&f.total&&ctrSum(f.c.id)?(f.total-ctrSum(f.c.id)>0.004?`, faltam ${brl(f.total-ctrSum(f.c.id))} para transferir`:', tudo transferido'):''}</small>${cap?barHtml(p):''}</span><span class="v">${brl(f.total)}${cap?`<small class="muted" style="display:block;font-weight:500;font-size:12.5px">de ${brl(cap)}</small>`:''}</span></button>`; }
+  return `<button class="row" data-fat="${f.c.id}">${dayCell(f.due)}<span class="t"><div>💳 ${esc(f.c.name)}</div><small><span class="pill ${st[0]}">${st[1]}</span> ${f.tx.length} compra${f.tx.length===1?'':'s'}${f.c.holder?`, pagar à ${esc(f.c.holder)}`:''}${S.ctr&&ownerCard(f.c)&&f.envio&&ctrSum(f.c.id)?(f.envio-ctrSum(f.c.id)>0.004?`, faltam ${brl(f.envio-ctrSum(f.c.id))} para transferir`:', tudo transferido'):''}</small>${cap?barHtml(p):''}</span><span class="v">${brl(f.total)}${cap?`<small class="muted" style="display:block;font-weight:500;font-size:12.5px">de ${brl(cap)}</small>`:''}</span></button>`; }
 function fatAction(id){
   const f=faturas().find(x=>x.c.id===id); if(!f) return; const info=capInfo(f.c,f.total);
   sheet(`<h3>💳 ${esc(f.c.name)}</h3><p class="muted" style="margin:0 0 6px">Fatura de ${MONTHS[S.m-1]}, vence em ${fmtDate(f.due)}. Fecha todo dia ${f.c.closing_day}.</p>
@@ -56,7 +59,7 @@ function fatAction(id){
     q('#f-edit').onclick=()=>{ close(); cardForm(f.c); };
     if(q('#f-pay')) q('#f-pay').onclick=async()=>{ const {error}=await sb.from('card_payments').insert({household_id:S.hh.id,card_id:f.c.id,month:monthStart(),paid_on:todayStr(),paid_by:S.user.id,amount:f.total}); if(error) return toast(errText(error)); $('#sheet-root').innerHTML=''; toast('Fatura marcada como paga'); refresh(true); };
     if(q('#f-undo')) q('#f-undo').onclick=async()=>{ const {error}=await sb.from('card_payments').delete().eq('id',f.paid.id); if(error) return toast(errText(error)); close(); refresh(); };
-    let trWho=S.user.id; const trLeft=S.ctr?Math.max(0,f.total-ctrSum(f.c.id)):0;
+    let trWho=S.user.id; const trLeft=S.ctr?Math.max(0,f.envio-ctrSum(f.c.id)):0;
     q('#tr-who')?.addEventListener('click',e=>{ const b=e.target.closest('.chip'); if(!b) return; trWho=b.dataset.u; el.querySelectorAll('#tr-who .chip').forEach(x=>x.classList.toggle('on',x===b)); });
     q('#tr-save')?.addEventListener('click',async()=>{ const v=parseMoney(q('#tr-amt').value); if(!(v>0)) return toast('Digite um valor maior que zero');
       const d=q('#tr-date').value||todayStr();
