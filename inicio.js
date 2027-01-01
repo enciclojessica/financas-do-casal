@@ -195,27 +195,42 @@ const openItems=()=>S.shop.filter(i=>!i.done&&!i.bought_on).sort((a,b)=>a.priori
 function avgSurplus(){ const v=[]; for(let k=1;k<=3;k++){ const n=new Date(); const [y,m]=addMonths(n.getFullYear(),n.getMonth()+1,-k); const p=ymd(y,m,1).slice(0,7); const l=S.hist.filter(t=>t.occurred_on.startsWith(p)); if(!l.length) continue; v.push(l.reduce((a,t)=>a+(t.kind==='receita'?1:-1)* +t.amount,0)); }
   return v.length?v.reduce((a,b)=>a+b,0)/v.length:0; }
 const planCap=()=>+S.hh.plan_monthly||0;
-function plan(){ const cap=planCap(); const out=new Map(); let cum=0; const n=new Date();
-  for(const i of openItems()){ const tot=itemTotal(i); if(!tot){ out.set(i.id,{k:null}); continue; } if(!cap){ out.set(i.id,{k:null}); continue; }
-    cum+=tot; const k=Math.max(1,Math.ceil(cum/cap-1e-9)); const [y,m]=addMonths(n.getFullYear(),n.getMonth()+1,k); out.set(i.id,{k,y,m}); }
+// plano por mês: cada item entra no primeiro mês em que a parcela cabe no valor separado para a lista.
+// Sem parcelas escolhidas, o app sugere o número que deixa comprar mais cedo (até 10x).
+const mesK=k=>{ const n=new Date(); const [y,m]=addMonths(n.getFullYear(),n.getMonth()+1,k); return MONTHS[m-1]+(y!==n.getFullYear()?' de '+y:''); };
+function plan(){ const cap=planCap(), out=new Map(), load=[]; const livre=k=>cap-(load[k]||0), soma=(k,v)=>{ load[k]=(load[k]||0)+v; };
+  for(const i of openItems()){ const tot=itemTotal(i); if(!tot||!cap){ out.set(i.id,{k:null}); continue; }
+    const fixo=+i.installments||0; let best=null;
+    for(const n of fixo?[fixo]:[1,2,3,4,5,6,7,8,9,10]){ const per=tot/n; let k=null;
+      if(per<=cap+0.005){ for(let s=1;s<=240&&k===null;s++){ let ok=true; for(let x=0;x<n&&ok;x++) ok=livre(s+x)+0.005>=per; if(ok) k=s; } }
+      if(k!==null&&(!best||k<best.k)) best={k,n,per}; }
+    // à vista junta o dinheiro (ou parcela que passa do valor do mês): vai guardando a folga de cada mês
+    if(!best||(!fixo&&best.n===1&&tot>cap)){ const n=fixo||1; if(!best){ let falta=tot, k=0; while(falta>0.005&&k<240){ k++; const v=Math.min(falta,Math.max(0,livre(k))); soma(k,v); falta-=v; } out.set(i.id,{k,n,per:tot/n,junta:true,sug:!fixo}); continue; } }
+    for(let x=0;x<best.n;x++) soma(best.k+x,best.per);
+    out.set(i.id,{...best,sug:!fixo}); }
   return out; }
 function whenTxt(p,i){ if(!itemTotal(i)) return '<span class="when later">sem preço</span>';
-  if(!planCap()) return '';
-  if(!p||p.k==null) return ''; return `<span class="when ${p.k>2?'later':''}">${p.k===1?'dá em ':'fica para '}${MONTHS[p.m-1]}${p.y!==new Date().getFullYear()?' de '+p.y:''}</span>`; }
+  if(!planCap()||!p||p.k==null) return '';
+  const como=p.n>1?`${p.n}x de ${brl(p.per)}, até ${mesK(p.k+p.n-1)}`:p.junta?'à vista, juntando o dinheiro':'à vista';
+  return `<span class="when ${p.k>2?'later':''}">${como}${p.sug&&p.n>1?' (sugestão)':''}</span>`; }
+// itens agrupados pelo mês da compra
+function planList(l,p){ if(!planCap()) return l.map(i=>itemRow(i,p.get(i.id))).join('');
+  const g=new Map(); [...l].sort((a,b)=>(p.get(a.id)?.k??999)-(p.get(b.id)?.k??999)).forEach(i=>{ const k=p.get(i.id)?.k??null; if(!g.has(k)) g.set(k,[]); g.get(k).push(i); });
+  return [...g].map(([k,xs])=>`<h4 style="margin:14px 0 2px">${k===null?'Sem preço':'Comprar em '+mesK(k)}</h4>${xs.map(i=>itemRow(i,p.get(i.id))).join('')}`).join(''); }
 async function signShop(){ const paths=S.shop.filter(i=>i.photo_path&&!S.shopUrls[i.photo_path]).map(i=>i.photo_path); if(!paths.length) return;
   const {data}=await sb.storage.from('comprovantes').createSignedUrls(paths,3600); (data||[]).forEach((x,k)=>{ if(x.signedUrl) S.shopUrls[x.path||paths[k]]=x.signedUrl; }); }
 function itemRow(i,p){ const url=i.photo_path&&S.shopUrls[i.photo_path];
   return `<button class="li" data-it="${i.id}">${url?`<img class="ph" src="${url}" alt="">`:`<span class="ph">${i.for_who==='casa'?'🏠':'💞'}</span>`}<span class="t"><div>${esc(i.name)}${(+i.qty||1)>1?` <small style="display:inline">×${i.qty}</small>`:''}</div><small>${PRIO[i.priority]||''}${i.for_who&&FOR[i.for_who]&&i.for_who!=='casa'?', '+FOR[i.for_who]:''}</small>${whenTxt(p,i)}</span><span class="v">${itemTotal(i)?brl(itemTotal(i)):''}</span></button>`; }
 
-function shopCard(){ const l=openItems(); const tot=l.reduce((a,i)=>a+itemTotal(i),0); const p=plan(); const first=l.find(i=>itemTotal(i));
+function shopCard(){ const l=openItems(); const tot=l.reduce((a,i)=>a+itemTotal(i),0); const p=plan(); const first=l.filter(i=>itemTotal(i)).sort((a,b)=>(p.get(a.id)?.k??999)-(p.get(b.id)?.k??999))[0];
   const pf=first&&p.get(first.id);
-  return `<div class="card" data-shop="1" role="button" tabindex="0"><h3>🏠 Lista da casa <small class="muted" style="font-weight:500;font-size:14px">${l.length?`${l.length} ${l.length===1?'item':'itens'}${tot?', '+brl(tot):''}`:'vazia'}</small></h3><small class="muted">${l.length?(first&&pf&&pf.k?`${esc(first.name)} dá para comprar em ${MONTHS[pf.m-1]}. `:'')+esc(l.slice(0,4).map(i=>i.name).join(', ')):'O que falta para a casa e para vocês. Ponham o preço ou um print e o app diz quando dá para comprar.'}</small></div>`; }
+  return `<div class="card" data-shop="1" role="button" tabindex="0"><h3>🏠 Lista da casa <small class="muted" style="font-weight:500;font-size:14px">${l.length?`${l.length} ${l.length===1?'item':'itens'}${tot?', '+brl(tot):''}`:'vazia'}</small></h3><small class="muted">${l.length?(first&&pf&&pf.k?`${esc(first.name)} dá para comprar em ${mesK(pf.k)}${pf.n>1?`, em ${pf.n}x de ${brl(pf.per)}`:''}. `:'')+esc(l.slice(0,4).map(i=>i.name).join(', ')):'O que falta para a casa e para vocês. Ponham o preço ou um print e o app diz quando dá para comprar.'}</small></div>`; }
 function shopSheet(){
   const draw=async el=>{ await signShop(); const l=openItems(), bought=S.shop.filter(i=>i.bought_on||i.done).slice(-10).reverse(); const p=plan(); const cap=planCap(); const avg=avgSurplus(); const tot=l.reduce((a,i)=>a+itemTotal(i),0);
     el.querySelector('#ls-body').innerHTML=`
       <div class="card" style="margin-top:6px"><div class="spaced"><span><small class="muted">Para a lista, por mês</small><br><b style="font-size:20px">${cap?brl(cap):'Não definido'}</b></span><button class="btn sm sec" id="ls-cap">${cap?'Mudar':'Definir'}</button></div>
-      <small class="muted" style="display:block;margin-top:6px">${cap?(tot?`Com isso, a lista toda (${brl(tot)}) fica pronta em ${(()=>{ const k=Math.ceil(tot/cap); const n=new Date(); const [y,m]=addMonths(n.getFullYear(),n.getMonth()+1,k); return MONTHS[m-1]+(y!==n.getFullYear()?' de '+y:''); })()}.`:''):`Digam quanto dá para separar por mês e o app diz em que mês cada coisa cabe.${avg>0?` Nos últimos meses sobrou em média ${brl(avg)}.`:''}`}</small></div>
-      ${l.length?l.map(i=>itemRow(i,p.get(i.id))).join(''):'<p class="empty">Nada na lista.</p>'}
+      <small class="muted" style="display:block;margin-top:6px">${cap?(tot?`Com isso, a lista toda (${brl(tot)}) termina de ser paga em ${mesK(Math.max(1,...[...p.values()].filter(x=>x.k!=null).map(x=>x.k+(x.junta?0:x.n-1))))}. Aumentando o valor por mês, tudo vem mais cedo. As parcelas são contadas sem juros.`:''):`Digam quanto dá para separar por mês e o app diz em que mês cada coisa cabe.${avg>0?` Nos últimos meses sobrou em média ${brl(avg)}.`:''}`}</small></div>
+      ${l.length?planList(l,p):'<p class="empty">Nada na lista.</p>'}
       ${bought.length?`<details style="margin-top:12px"><summary>Comprados (${bought.length})</summary>${bought.map(i=>`<div class="spaced" style="padding:8px 0;border-bottom:1px solid var(--line)"><span>${esc(i.name)}<br><small class="muted">${i.bought_on?'comprado em '+fmtDate(i.bought_on):'comprado'}</small></span><b>${itemTotal(i)?brl(itemTotal(i)):''}</b></div>`).join('')}</details>`:''}`;
     el.querySelector('#ls-cap').onclick=()=>capForm();
     el.querySelectorAll('[data-it]').forEach(b=>b.onclick=()=>itemForm(S.shop.find(i=>i.id===b.dataset.it))); };
@@ -247,6 +262,7 @@ function itemForm(it){ const isEdit=!!it; let prio=it?.priority||2, who=it?.for_
     <div class="actions" style="margin-top:8px;justify-content:flex-start"><button class="btn sm sec" id="it-pick">${photo?'Trocar imagem':'📷 Escolher print ou foto'}</button>${photo?'<button class="btn sm sec" id="it-noph">Tirar</button>':''}</div>
     <input type="file" id="it-f" accept="image/*" class="hidden"><div id="it-read" class="muted" style="font-size:14px"></div><div class="found" id="it-found"></div>
     <div class="two"><div><label for="it-p">Preço de cada (R$)</label><input id="it-p" inputmode="decimal" placeholder="0,00" value="${moneyIn(it?.price)}"></div><div><label for="it-q">Quantos</label><input id="it-q" type="number" min="1" max="999" value="${it?.qty||1}"></div></div>
+    <label for="it-x">Como pagar</label><select id="it-x"><option value="">O app sugere</option><option value="1">À vista</option>${Array.from({length:23},(_,k)=>k+2).map(n=>`<option value="${n}">${n}x no cartão</option>`).join('')}</select>
     <label>Prioridade</label><div class="chips" id="it-pr">${[1,2,3].map(k=>`<button class="chip" data-p="${k}">${PRIO[k]}</button>`).join('')}</div>
     <label>Para</label><div class="chips" id="it-w">${Object.entries(FOR).map(([k,l])=>`<button class="chip" data-w="${k}">${l}</button>`).join('')}</div>
     <label for="it-l">Link da loja</label><input id="it-l" type="url" inputmode="url" placeholder="Opcional" value="${esc(it?.link||'')}">
@@ -254,10 +270,11 @@ function itemForm(it){ const isEdit=!!it; let prio=it?.priority||2, who=it?.for_
     <div class="actions">${isEdit?'<button class="btn del" id="it-del">Tirar</button>':''}${isEdit?'<button class="btn sec" id="it-buy">Comprei</button>':''}<button class="btn" id="it-ok">Salvar</button></div>`,(el,close)=>{ const q=x=>el.querySelector(x);
     const paint=()=>{ el.querySelectorAll('#it-pr .chip').forEach(b=>b.classList.toggle('on',+b.dataset.p===prio)); el.querySelectorAll('#it-w .chip').forEach(b=>b.classList.toggle('on',b.dataset.w===who));
       const tot=parseMoney(q('#it-p').value)*(parseInt(q('#it-q').value,10)||1);
-      q('#it-now').innerHTML=tot>0&&tb&&tb.left?`<div class="card" style="margin-top:12px"><small class="muted">Se comprarem agora</small><p style="margin:4px 0 0">${tb.avail-tot>=0?`Tira ${brl(tot/tb.left)} por dia do que dá para gastar até o fim do mês (de ${brl(tb.perDay)} para ${brl(Math.max(0,tb.perDay-tot/tb.left))}).`:'Este mês não tem folga para isso. Melhor planejar para o próximo.'}</p></div>`:''; };
+      const nx=+q('#it-x').value||0, card=(S.cards||[]).find(c=>c.active);
+      q('#it-now').innerHTML=tot>0&&nx>1?`<div class="card" style="margin-top:12px"><small class="muted">Se comprarem agora em ${nx}x</small><p style="margin:4px 0 0">${brl(tot/nx)} por mês${card?`, a partir da fatura de ${MONTHS[+cardDue(card,todayStr(),0).slice(5,7)-1]}`:''}.${planCap()?(tot/nx<=planCap()+0.005?` Cabe nos ${brl(planCap())} por mês da lista.`:` Passa dos ${brl(planCap())} por mês da lista.`):''}</p></div>`:tot>0&&tb&&tb.left?`<div class="card" style="margin-top:12px"><small class="muted">Se comprarem agora</small><p style="margin:4px 0 0">${tb.avail-tot>=0?`Tira ${brl(tot/tb.left)} por dia do que dá para gastar até o fim do mês (de ${brl(tb.perDay)} para ${brl(Math.max(0,tb.perDay-tot/tb.left))}).`:'Este mês não tem folga para isso. Melhor planejar para o próximo.'}</p></div>`:''; };
     q('#it-pr').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ prio=+b.dataset.p; paint(); } };
     q('#it-w').onclick=e=>{ const b=e.target.closest('.chip'); if(b){ who=b.dataset.w; paint(); } };
-    q('#it-p').oninput=paint; q('#it-q').oninput=paint; paint();
+    q('#it-p').oninput=paint; q('#it-q').oninput=paint; q('#it-x').value=it?.installments||''; q('#it-x').onchange=paint; paint();
     q('#it-pick').onclick=()=>q('#it-f').click();
     if(q('#it-noph')) q('#it-noph').onclick=()=>{ photo=null; shot=null; q('#it-ph').innerHTML=''; };
     q('#it-f').onchange=async e=>{ const f=e.target.files[0]; if(!f) return; shot=await shrinkImg(f); q('#it-ph').innerHTML=`<img class="shotprev" src="${URL.createObjectURL(shot)}" alt="">`;
@@ -270,13 +287,14 @@ function itemForm(it){ const isEdit=!!it; let prio=it?.priority||2, who=it?.for_
     const save=async()=>{ const name=q('#it-n').value.trim(); if(!name){ toast('Diga o que é'); return null; } const pv=q('#it-p').value.trim(); const price=pv?parseMoney(pv):null; if(pv&&!(price>=0)){ toast('Preço inválido'); return null; }
       const qty=Math.max(1,Math.min(999,parseInt(q('#it-q').value,10)||1)); let link=q('#it-l').value.trim()||null; if(link&&!/^https?:\/\//i.test(link)) link='https://'+link;
       if(shot){ const path=`${S.hh.id}/lista/${crypto.randomUUID()}.jpg`; const {error}=await sb.storage.from('comprovantes').upload(path,shot,{contentType:'image/jpeg'}); if(error){ toast('Não consegui enviar a imagem'); return null; } photo=path; }
-      const row={name,price,qty,priority:prio,for_who:who,link,photo_path:photo};
+      const row={name,price,qty,installments:+q('#it-x').value||null,priority:prio,for_who:who,link,photo_path:photo};
       const r=isEdit?await sb.from('shopping_items').update(row).eq('id',it.id).select().single():await sb.from('shopping_items').insert({...row,household_id:S.hh.id}).select().single();
       if(r.error){ toast(errText(r.error)); return null; } const i=S.shop.findIndex(x=>x.id===r.data.id); if(i>=0) S.shop[i]=r.data; else S.shop.push(r.data); return r.data; };
     q('#it-ok').onclick=async()=>{ q('#it-ok').disabled=true; const d=await save(); q('#it-ok').disabled=false; if(!d) return; close(); toast(isEdit?'Salvo':'Está na lista'); shopSheet(); };
     if(isEdit){ q('#it-del').onclick=async()=>{ if(!confirm('Tirar da lista?')) return; await sb.from('shopping_items').delete().eq('id',it.id); S.shop=S.shop.filter(i=>i.id!==it.id); close(); shopSheet(); };
       q('#it-buy').onclick=async()=>{ const d=await save(); if(!d) return; await sb.from('shopping_items').update({bought_on:todayStr(),done:true}).eq('id',d.id); d.bought_on=todayStr(); d.done=true;
-        close(); const cat=S.cats.find(c=>c.kind==='despesa'&&/casa|compras/i.test(c.name)&&!/contas/i.test(c.name)); txForm(null,{description:d.name+((+d.qty||1)>1?` (${d.qty})`:''),amount:itemTotal(d)||undefined,category_id:cat?.id||null}); toast('Agora lance o gasto'); }; }
+        const pl=+d.installments||0, card=(S.cards||[]).find(c=>c.active);
+        close(); const cat=S.cats.find(c=>c.kind==='despesa'&&/casa|compras/i.test(c.name)&&!/contas/i.test(c.name)); txForm(null,{description:d.name+((+d.qty||1)>1?` (${d.qty})`:''),amount:itemTotal(d)||undefined,category_id:cat?.id||null,...(pl>1&&card?{wallet:'card:'+card.id,inst:pl}:{})}); toast('Agora lance o gasto'); }; }
     if(it?.link) q('#it-l').insertAdjacentHTML('afterend',`<a href="${esc(it.link)}" target="_blank" rel="noopener" class="link" style="display:inline-block;margin-top:6px">Abrir a loja</a>`);
   }); }
 

@@ -3,7 +3,7 @@ function sheet(html,onMount){ const root=$('#sheet-root'); root.innerHTML=`<div 
 const catOpts=(kind,sel)=>`<option value="">Sem categoria</option>`+S.cats.filter(c=>c.kind===kind).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.icon)} ${esc(c.name)}</option>`).join('');
 const whoOpts=sel=>S.members.map(m=>`<option value="${m.user_id}" ${sel===m.user_id?'selected':''}>${esc(m.display_name)}</option>`).join('');
 function txForm(t,pre){
-  const P=pre||{}; const isEdit=!!t; let kind=t?.kind||P.kind||'despesa', cat=t?.category_id||P.category_id||null, who=t?.paid_by||S.user.id, scope=t?.scope||'casa', wal=t?.card_id?'card:'+t.card_id:(t?.wallet||'conta'), walTouched=isEdit;
+  const P=pre||{}; const isEdit=!!t; let kind=t?.kind||P.kind||'despesa', cat=t?.category_id||P.category_id||null, who=t?.paid_by||S.user.id, scope=t?.scope||'casa', wal=t?.card_id?'card:'+t.card_id:(t?.wallet||P.wallet||'conta'), walTouched=isEdit||!!P.wallet;
   const defDate=(()=>{ const td=todayStr(); return td.startsWith(monthStart().slice(0,7))?td:monthStart(); })();
   const freq=id=>S.tx.filter(x=>x.category_id===id).length;
   const evs=S.events.filter(e=>e.active||e.id===t?.event_id); let ev=t?.event_id||pre?.event_id||null;
@@ -16,7 +16,7 @@ function txForm(t,pre){
     <label>Categoria</label><div class="chips" id="x-cats"></div>
     <label id="x-wholbl">Quem pagou</label><div class="chips" id="x-who">${S.members.map(m=>`<button class="chip" data-u="${m.user_id}">${avatar(m.user_id,22)} ${esc(m.display_name)}</button>`).join('')}</div>
     <div id="x-walw"><label id="x-wallbl">Pagou com</label><div class="chips" id="x-wal"></div></div>
-    <div id="x-instw" class="hidden"><label for="x-inst">Em quantas vezes no cartão</label><input id="x-inst" type="number" min="1" max="36" value="1" inputmode="numeric"><small class="muted">Digite o valor total da compra. O app divide e põe cada parcela na fatura certa.</small></div>
+    <div id="x-instw" class="hidden"><label for="x-inst">Em quantas vezes no cartão</label><input id="x-inst" type="number" min="1" max="36" value="${P.inst||1}" inputmode="numeric"><small class="muted">Digite o valor total da compra. O app divide e põe cada parcela na fatura certa.</small></div>
     <div id="x-scopew"><label>Entra na divisão da casa?</label><div class="chips" id="x-scope"><button class="chip" data-s="casa">Sim, é da casa</button><button class="chip" data-s="pessoal">Não, é pessoal</button></div></div>
     ${evs.length?`<div id="x-evw"><label>Faz parte de um evento?</label><div class="chips" id="x-ev">${evs.map(e=>`<button class="chip" data-e="${e.id}">${esc(e.icon||'🎉')} ${esc(e.name)}</button>`).join('')}</div></div>`:''}
     ${S.cards.some(c=>c.active&&ownerCard(c))?`<label id="x-viaw" class="hidden" style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="x-via" style="width:auto;margin:0" ${t?.via_card_id?'checked':''}> Conta da casa: transferir para a dona do cartão (luz, água)</label>`:''}
